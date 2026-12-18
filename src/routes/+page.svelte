@@ -2,6 +2,7 @@
 	import Play from '@lucide/svelte/icons/play';
 	import Square from '@lucide/svelte/icons/square';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import Volume1 from '@lucide/svelte/icons/volume-1';
 	import Volume2 from '@lucide/svelte/icons/volume-2';
 	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import Headphones from '@lucide/svelte/icons/headphones';
@@ -26,6 +27,8 @@
 	let audio: HTMLAudioElement;
 	let logoutForm = $state<HTMLFormElement>();
 	let status = $state<'stopped' | 'loading' | 'playing'>('stopped');
+	// The slider's position (0–1). Loudness is heard logarithmically, so the element gets its square:
+	// with a linear mapping, the top half of the slider would barely sound different.
 	let volume = $state(1);
 	let muted = $state(false);
 	let analyser = $state<AnalyserNode | null>(null);
@@ -71,6 +74,37 @@
 		tintOf(art).then((colour) => !cancelled && colour && (tint = colour));
 		return () => (cancelled = true);
 	});
+
+	// Remember the volume between visits. Restoring runs before saving (effects run in order), so
+	// the default never overwrites the stored value. Storage can throw in private modes; ignore it.
+	$effect(() => {
+		try {
+			const saved = localStorage.getItem('volume');
+			if (saved !== null && Number.isFinite(Number(saved))) volume = Math.min(Math.max(Number(saved), 0), 1);
+		} catch {}
+	});
+
+	$effect(() => {
+		try {
+			localStorage.setItem('volume', String(volume));
+		} catch {}
+	});
+
+	$effect(() => {
+		audio.volume = volume ** 2;
+		audio.muted = muted;
+	});
+
+	// Muting shows the slider at zero; moving it again unmutes, like most players.
+	function setVolume(value: number) {
+		volume = value;
+		muted = false;
+	}
+
+	function toggleMute() {
+		muted = !muted;
+		if (!muted && volume === 0) volume = 0.5;
+	}
 
 	$effect(() => {
 		if (!current || !('mediaSession' in navigator)) return;
@@ -142,8 +176,6 @@
 
 <audio
 	bind:this={audio}
-	bind:volume
-	bind:muted
 	onplaying={() => {
 		status = 'playing';
 		retries = 0;
@@ -260,12 +292,20 @@
 									variant="ghost"
 									size="icon-lg"
 									class="size-11 hover:bg-white/10"
-									onclick={() => (muted = !muted)}
+									onclick={toggleMute}
 									aria-label={muted ? 'Activar sonido' : 'Silenciar'}
 								>
-									{#if muted || volume === 0}<VolumeX />{:else}<Volume2 />{/if}
+									{#if muted || volume === 0}<VolumeX />{:else if volume < 0.5}<Volume1 />{:else}<Volume2 />{/if}
 								</Button>
-								<Slider type="single" bind:value={volume} max={1} step={0.01} aria-label="Volumen" />
+								<!-- h-11 makes the whole row grabbable, not just the 6 px track. -->
+								<Slider
+									type="single"
+									bind:value={() => (muted ? 0 : volume), setVolume}
+									max={1}
+									step={0.01}
+									class="h-11 cursor-pointer"
+									aria-label="Volumen"
+								/>
 							</div>
 						</div>
 
