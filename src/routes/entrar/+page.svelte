@@ -26,13 +26,16 @@
 	};
 </script>
 
-<main class="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-8 px-5 py-10">
+<div class="scheme-dark bg-background text-foreground relative isolate min-h-dvh overflow-clip">
+<div class="stage pointer-events-none absolute inset-0 -z-20"></div>
+<div class="grain pointer-events-none absolute inset-0 -z-10"></div>
+<main class="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-8 px-4 py-10 sm:px-6">
 	<Brand />
 
-	<Card.Root>
+	<Card.Root class="enter-follow bg-white/4 backdrop-blur-xl [--card-spacing:--spacing(8)] max-sm:[--card-spacing:--spacing(6)]">
 		{#if form?.step === 'code'}
 			<Card.Header>
-				<Card.Title class="text-xl">Revisa tu correo</Card.Title>
+				<h1 class="enter-mask text-4xl leading-none tracking-[-0.045em]"><span class="enter-rise">Revisa tu correo</span></h1>
 				<Card.Description>
 					Hemos enviado un código de 6 cifras a
 					<span class="text-foreground font-medium break-all">{form.email}</span>. Caduca en 10 minutos.
@@ -54,13 +57,13 @@
 							{#snippet children({ cells })}
 								<InputOTP.Group>
 									{#each cells.slice(0, 3) as cell (cell)}
-										<InputOTP.Slot {cell} class="size-11 text-lg" />
+										<InputOTP.Slot {cell} />
 									{/each}
 								</InputOTP.Group>
 								<InputOTP.Separator />
 								<InputOTP.Group>
 									{#each cells.slice(3) as cell (cell)}
-										<InputOTP.Slot {cell} class="size-11 text-lg" />
+										<InputOTP.Slot {cell} />
 									{/each}
 								</InputOTP.Group>
 							{/snippet}
@@ -73,21 +76,21 @@
 				</form>
 				<form method="POST" action="?/send" use:enhance={submit} class="flex items-center justify-between">
 					<input type="hidden" name="email" value={form.email} />
-					<Button type="submit" variant="link" class="h-auto px-0 text-muted-foreground" disabled={sending}>
+					<Button type="submit" variant="link" class="h-11 px-0 text-muted-foreground" disabled={sending}>
 						Enviar otro código
 					</Button>
-					<Button href="/entrar" variant="link" class="h-auto px-0 text-muted-foreground">Cambiar correo</Button>
+					<Button href="/entrar" variant="link" class="h-11 px-0 text-muted-foreground">Cambiar correo</Button>
 				</form>
 			</Card.Content>
 		{:else}
 			<Card.Header>
-				<Card.Title class="text-xl">Entra para escuchar</Card.Title>
+				<h1 class="enter-mask text-4xl leading-none tracking-[-0.045em]"><span class="enter-rise">Entra para escuchar</span></h1>
 				<Card.Description>Usa tu correo del instituto y te enviaremos un código.</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				<form method="POST" action="?/send" use:enhance={submit} class="grid gap-5">
 					<div class="grid gap-2">
-						<Label for="email">Correo</Label>
+						<Label for="email" class="text-sm">Correo del instituto</Label>
 						<Input
 							id="email"
 							name="email"
@@ -95,7 +98,6 @@
 							autocomplete="email"
 							placeholder="nombre@g.educaand.es"
 							value={form?.email ?? ''}
-							class="h-10"
 							required
 						/>
 					</div>
@@ -118,7 +120,17 @@
 		</Alert.Root>
 	{/if}
 
-	<p class="text-muted-foreground text-center text-sm">
-		¿Gestionas la radio? <a href="/login" class="text-foreground underline underline-offset-4">Administración</a>
+	<p class="enter-follow text-muted-foreground text-center text-sm" style="--i: 1">
+		¿Gestionas la radio? <a href="/login" class="link text-foreground">Administración</a>
 	</p>
 </main>
+</div>
+
+<style>
+	/* A mint stage light from above, the palette's one accent. */
+	.stage {
+		background:
+			radial-gradient(70% 50% at 50% -10%, color-mix(in oklab, #a1ffcb 22%, transparent), transparent 70%),
+			radial-gradient(40% 35% at 85% 110%, color-mix(in oklab, #a1ffcb 8%, transparent), transparent 70%);
+	}
+</style>

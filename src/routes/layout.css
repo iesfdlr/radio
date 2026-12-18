@@ -1,60 +1,95 @@
 @import 'tailwindcss';
 @import "tw-animate-css";
 @import "shadcn-svelte/tailwind.css";
-@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+/*
+ * Palette "white-mint-tiles": a white ground with near-black ink and buttons. The colour comes from
+ * the cover art of whatever is playing (--tint); mint is the one accent and only marks live shows.
+ * Dark mode takes the palette's inverse set. Type: Geist, headlines at 500 with tight tracking.
+ */
 :root {
-	/* Light: Mediterranean blue on cool white; sun yellow only marks live shows. */
-	--background: oklch(0.975 0.005 250);
-	--foreground: oklch(0.21 0.035 255);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.21 0.035 255);
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.21 0.035 255);
-	--primary: oklch(0.41 0.11 252);
-	--primary-foreground: oklch(0.985 0.003 250);
-	--secondary: oklch(0.945 0.012 250);
-	--secondary-foreground: oklch(0.27 0.06 254);
-	--muted: oklch(0.945 0.012 250);
-	--muted-foreground: oklch(0.52 0.035 255);
-	--accent: oklch(0.93 0.02 250);
-	--accent-foreground: oklch(0.27 0.06 254);
-	--destructive: oklch(0.577 0.215 27);
-	--border: oklch(0.9 0.012 250);
-	--input: oklch(0.9 0.012 250);
-	--ring: oklch(0.55 0.12 252);
-	--live: oklch(0.81 0.165 85);
-	--live-foreground: oklch(0.25 0.05 70);
+	--background: #ffffff;
+	--foreground: #232323;
+	--card: #ffffff;
+	--card-foreground: #232323;
+	--popover: #ffffff;
+	--popover-foreground: #232323;
+	--primary: #232323;
+	--primary-foreground: #ffffff;
+	--secondary: #f3f3f3;
+	--secondary-foreground: #232323;
+	--muted: #f3f3f3;
+	--muted-foreground: #686868;
+	--accent: #f3f3f3;
+	--accent-foreground: #232323;
+	--destructive: #c4321d;
+	--border: color-mix(in oklab, #232323 11%, transparent);
+	--input: color-mix(in oklab, #232323 20%, transparent);
+	--ring: #232323;
+	--live: #a1ffcb;
+	--live-foreground: #232323;
 	--radius: 0.75rem;
+
+	/* Motion tokens (taste-skill motion.md). */
+	--m-in: 150ms;
+	--m-out: 120ms;
+	--m-press: 90ms;
+	--ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--background: oklch(0.18 0.03 255);
-		--foreground: oklch(0.96 0.008 250);
-		--card: oklch(0.22 0.035 255);
-		--card-foreground: oklch(0.96 0.008 250);
-		--popover: oklch(0.22 0.035 255);
-		--popover-foreground: oklch(0.96 0.008 250);
-		--primary: oklch(0.74 0.12 245);
-		--primary-foreground: oklch(0.18 0.03 255);
-		--secondary: oklch(0.27 0.035 255);
-		--secondary-foreground: oklch(0.96 0.008 250);
-		--muted: oklch(0.27 0.035 255);
-		--muted-foreground: oklch(0.72 0.03 250);
-		--accent: oklch(0.3 0.04 255);
-		--accent-foreground: oklch(0.96 0.008 250);
-		--destructive: oklch(0.704 0.191 22);
-		--border: oklch(1 0 0 / 10%);
-		--input: oklch(1 0 0 / 15%);
-		--ring: oklch(0.6 0.11 245);
+		--background: #232323;
+		--foreground: #ffffff;
+		--card: #303030;
+		--card-foreground: #ffffff;
+		--popover: #303030;
+		--popover-foreground: #ffffff;
+		--primary: #a1ffcb;
+		--primary-foreground: #232323;
+		--secondary: #303030;
+		--secondary-foreground: #ffffff;
+		--muted: #303030;
+		--muted-foreground: #a4a4a4;
+		--accent: #3a3a3a;
+		--accent-foreground: #ffffff;
+		--destructive: #ff8a75;
+		--border: color-mix(in oklab, #ffffff 11%, transparent);
+		--input: color-mix(in oklab, #ffffff 20%, transparent);
+		--ring: #a1ffcb;
 	}
 }
 
+/* The palette's inverse set, for parts that are dark whatever the system scheme (the player). */
+.scheme-dark {
+	color-scheme: dark;
+	--background: #161616;
+	--foreground: #ffffff;
+	--card: #232323;
+	--card-foreground: #ffffff;
+	--popover: #232323;
+	--popover-foreground: #ffffff;
+	--primary: #a1ffcb;
+	--primary-foreground: #232323;
+	--secondary: #303030;
+	--secondary-foreground: #ffffff;
+	--muted: #303030;
+	--muted-foreground: #b4b4b4;
+	--accent: #3a3a3a;
+	--accent-foreground: #ffffff;
+	--border: color-mix(in oklab, #ffffff 11%, transparent);
+	--input: color-mix(in oklab, #ffffff 20%, transparent);
+	--ring: #a1ffcb;
+}
+
 @theme inline {
-	--font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 	--color-live: var(--live);
 	--color-live-foreground: var(--live-foreground);
 	--color-ring: var(--ring);
@@ -89,9 +124,124 @@
 		@apply border-border outline-ring/50;
 	}
 	body {
-		@apply bg-background text-foreground;
+		@apply bg-background text-foreground antialiased;
 	}
 	html {
 		@apply font-sans;
+	}
+	h1,
+	h2 {
+		font-weight: 500;
+		letter-spacing: -0.035em;
+	}
+	::selection {
+		background: color-mix(in oklab, #a1ffcb 45%, transparent);
+	}
+	/* Focus: a 2px ring in the action colour, 2px off the control, shown at once. */
+	:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+}
+
+@layer components {
+	/* Buttons step up 1px on hover and press 1px down at 98.5% on click (pointer only). */
+	.btn-motion {
+		transition:
+			background-color var(--m-out) var(--ease),
+			color var(--m-out) var(--ease),
+			border-color var(--m-out) var(--ease),
+			filter var(--m-out) var(--ease),
+			transform var(--m-press) var(--ease);
+	}
+	.btn-motion:hover {
+		transition-duration: var(--m-in), var(--m-in), var(--m-in), var(--m-in), var(--m-press);
+	}
+	.btn-motion:active:not(:disabled) {
+		transform: translateY(1px) scale(0.985);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.btn-motion:hover:not(:disabled) {
+			transform: translateY(-1px);
+		}
+		.btn-motion:active:not(:disabled) {
+			transform: translateY(1px) scale(0.985);
+		}
+	}
+
+	/* Film grain over the dark stages (player and login). */
+	.grain {
+		opacity: 0.07;
+		mix-blend-mode: overlay;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	}
+
+	/* Links rest on a faint hairline; an ink line draws left to right on hover and leaves to the right. */
+	.link {
+		text-decoration: none;
+		background-image: linear-gradient(currentColor, currentColor),
+			linear-gradient(color-mix(in oklab, currentColor 25%, transparent), color-mix(in oklab, currentColor 25%, transparent));
+		background-repeat: no-repeat;
+		background-size: 0% 1px, 100% 1px;
+		background-position: right 0 bottom 0, 0 100%;
+		padding-bottom: 2px;
+		transition: background-size var(--m-out) var(--ease);
+	}
+	.link:is(:hover, :focus-visible) {
+		background-size: 100% 1px, 100% 1px;
+		background-position: left 0 bottom 0, 0 100%;
+		transition-duration: var(--m-in);
+	}
+
+	/* The entrance, once on load: the headline rises out of its mask, what follows fades up 12px
+	   (60ms apart), the picture settles from 98%. About 1.1 s, then everything stands. */
+	.enter-mask {
+		display: block;
+		overflow: clip;
+		padding-bottom: 0.08em;
+		margin-bottom: -0.08em;
+	}
+	.enter-rise {
+		display: block;
+		animation: enter-rise 700ms var(--ease-enter) both;
+	}
+	.enter-follow {
+		animation: enter-follow 520ms var(--ease-enter) both;
+		animation-delay: calc(350ms + var(--i, 0) * 60ms);
+	}
+	.enter-settle {
+		animation: enter-settle 900ms var(--ease-enter) both;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.enter-rise,
+		.enter-follow,
+		.enter-settle {
+			animation: none;
+		}
+		.btn-motion,
+		.link {
+			transition-property: background-color, color, border-color, background-size;
+		}
+		.btn-motion:active:not(:disabled),
+		.btn-motion:hover:not(:disabled) {
+			transform: none;
+		}
+	}
+}
+
+@keyframes enter-rise {
+	from {
+		transform: translateY(105%);
+	}
+}
+@keyframes enter-follow {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+}
+@keyframes enter-settle {
+	from {
+		transform: scale(0.98);
 	}
 }

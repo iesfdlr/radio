@@ -8,9 +8,10 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)" />
-	<meta name="theme-color" content="#0f1a2b" media="(prefers-color-scheme: dark)" />
-	<title>Radio FDLR</title>
+	<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+	<meta name="theme-color" content="#232323" media="(prefers-color-scheme: dark)" />
+	<title>Radio FDLR: la radio del IES Fernando de los Ríos</title>
+	<meta name="description" content="Escucha en directo Radio IES Fernando de los Ríos con tu correo del instituto." />
 </svelte:head>
 
 {@render children()}

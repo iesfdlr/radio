@@ -12,7 +12,7 @@
 	let cover: HTMLDivElement;
 
 	const BARS = 72; // per half; the ring is mirrored left and right
-	const COVER = 0.62; // cover diameter as a share of the canvas
+	const COVER = 0.72; // cover diameter as a share of the canvas
 
 	$effect(() => {
 		const context = canvas.getContext('2d')!;
@@ -89,11 +89,11 @@
 
 <div class="relative aspect-square w-full">
 	<div
-		class="absolute inset-[12%] rounded-full opacity-60 blur-3xl transition-colors duration-1000"
+		class="absolute inset-[10%] rounded-full opacity-50 blur-3xl transition-colors duration-1000"
 		style:background={tint}
 	></div>
 	<canvas bind:this={canvas} class="absolute inset-0 size-full" aria-hidden="true"></canvas>
-	<div bind:this={cover} class="absolute inset-[19%]">
+	<div bind:this={cover} class="absolute inset-[14%]">
 		<div
 			class="spin ring-foreground/10 size-full overflow-hidden rounded-full shadow-2xl shadow-black/40 ring-1"
 			style:animation-play-state={playing ? 'running' : 'paused'}
