@@ -1,16 +1,23 @@
 import { building } from '$app/env';
 import { defineEnvVars } from '@sveltejs/kit/env';
-import { list } from './lib/server/session.js';
-
+import { list } from './lib/server/allow.ts';
 
 export const variables = defineEnvVars({
 	SESSION_SECRET: {
-		description: 'Random string used to sign login cookies. Changing it logs everyone out.',
+		description: 'Random string Better Auth signs login cookies with. Changing it logs everyone out.',
 		schema: (value) => {
 			if (building) return '';
 			if (!value || value.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters');
 			return value;
 		}
+	},
+	ORIGIN: {
+		description: 'Public origin of the site, such as "https://fdlr.srizan.dev".',
+		schema: (value) => value?.replace(/\/$/, '') || undefined
+	},
+	DATABASE_PATH: {
+		description: 'SQLite file that holds users, sessions and pending login codes.',
+		schema: (value) => value || 'data/radio.sqlite'
 	},
 	ALLOWED_EMAIL_DOMAINS: {
 		description: 'Comma-separated email domains that may log in, such as "g.educaand.es".',

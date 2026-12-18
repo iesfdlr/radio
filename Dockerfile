@@ -16,7 +16,9 @@ COPY --from=build /app/package.json ./
 COPY --from=deps /app/node_modules node_modules
 COPY --from=build /app/build build
 COPY --from=build /app/server.js ./
-COPY --from=build /app/src/lib/server/session.js src/lib/server/
+COPY --from=build /app/src/lib/server/allow.ts /app/src/lib/server/create-auth.ts src/lib/server/
+# Users and sessions live in data/radio.sqlite; docker-compose.yml mounts a volume here.
+RUN mkdir data && chown bun:bun data
 ENV NODE_ENV=production
 USER bun
 CMD ["bun", "server.js"]

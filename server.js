@@ -1,35 +1,35 @@
 // Front door for fdlr.srizan.dev: serves the listener app and passes everything else to AzuraCast,
 // but only to people logged in to the radio or to AzuraCast itself.
-/** @import { Server, ServerWebSocket } from 'bun' */
+/** @import { Server } from 'bun' */
 import { server as kit } from './build/server/server.js';
-import { list, readSession, SESSION_COOKIE } from './src/lib/server/session.js';
+import { list } from './src/lib/server/allow.ts';
+import { createAuth, sessionEmail } from './src/lib/server/create-auth.ts';
 
-const config = {
-	secret: process.env.SESSION_SECRET ?? '',
-	domains: list(process.env.ALLOWED_EMAIL_DOMAINS),
-	emails: list(process.env.ALLOWED_EMAILS)
-};
 const azuracast = new URL(process.env.AZURACAST_URL || 'http://127.0.0.1');
 // The public origin (https://fdlr.srizan.dev). SvelteKit compares it with the Origin header of form posts.
-const origin = process.env.ORIGIN?.replace(/\/$/, '');
+const origin = process.env.ORIGIN?.replace(/\/$/, '') || undefined;
+const allow = { domains: list(process.env.ALLOWED_EMAIL_DOMAINS), emails: list(process.env.ALLOWED_EMAILS) };
+// Only reads sessions; logging in happens in SvelteKit, on the same database.
+const auth = createAuth({
+	secret: process.env.SESSION_SECRET ?? '',
+	origin,
+	databasePath: process.env.DATABASE_PATH || 'data/radio.sqlite',
+	allow,
+	resendApiKey: undefined,
+	mailFrom: ''
+});
 const client = `${import.meta.dir}/build/client`;
 
 // Routes of this app; every other path belongs to AzuraCast.
 // Pages also answer at <page>/__data.json, which SvelteKit fetches after form actions and navigation.
-const APP_ROUTES = /^\/(?:(?:entrar\/?)?(?:__data\.json)?$|nowplaying$|stream$|art\/|_app\/|favicon\.svg$|robots\.txt$)/;
+// Better Auth's endpoints live under /entrar/auth/.
+const APP_ROUTES = /^\/(?:entrar\/auth\/|(?:entrar\/?)?(?:__data\.json)?$|nowplaying$|stream$|art\/|_app\/|favicon\.svg$|robots\.txt$)/;
 // Built files served as they are, without going through SvelteKit.
 const STATIC = /^\/(?:_app\/|robots\.txt$)/;
 // AzuraCast pages anyone may open, so admins can log in.
 const AZURACAST_LOGIN = /^\/(?:login(?:\/|$)|forgot$|recover\/|static\/)/;
 // Headers that describe one connection and must not be relayed to the next.
 const HOP_BY_HOP = ['connection', 'keep-alive', 'proxy-connection', 'transfer-encoding', 'upgrade', 'te', 'trailer'];
-
-/** @param {string | null} header @param {string} name */
-const getCookie = (header, name) =>
-	header
-		?.split(/;\s*/)
-		.find((part) => part.startsWith(`${name}=`))
-		?.slice(name.length + 1);
 
 /** Credentials AzuraCast confirmed, with when to ask again. */
 const verified = new Map();
@@ -55,7 +55,7 @@ async function isAzuraCastUser(/** @type {Headers} */ headers) {
 /** @param {Request} req @param {string} path */
 const mayUseAzuraCast = async (req, path) =>
 	AZURACAST_LOGIN.test(path) ||
-	readSession(config, getCookie(req.headers.get('cookie'), SESSION_COOKIE)) !== null ||
+	(await sessionEmail(auth, allow, req.headers)) !== null ||
 	(await isAzuraCastUser(req.headers));
 
 /** @param {Headers} headers */

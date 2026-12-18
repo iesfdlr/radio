@@ -1,15 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
-import {
-	checkCode,
-	CODE_COOKIE,
-	CODE_TTL_S,
-	createSession,
-	isAllowed,
-	normalizeEmail,
-	sendCode,
-	SESSION_COOKIE,
-	SESSION_DAYS
-} from '#lib/server/auth.ts';
+import { APIError } from 'better-auth/api';
+import { auth, claimSend, isAllowed, normalizeEmail, releaseSend } from '#lib/server/auth.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
@@ -17,7 +8,7 @@ export const load: PageServerLoad = ({ locals }) => {
 };
 
 export const actions: Actions = {
-	send: async ({ request, cookies }) => {
+	send: async ({ request }) => {
 		const data = await request.formData();
 		const email = normalizeEmail(data.get('email'));
 		if (!email) return fail(400, { step: 'email', email: String(data.get('email') ?? ''), error: 'Escribe un correo válido.' });
@@ -25,39 +16,36 @@ export const actions: Actions = {
 			return fail(403, { step: 'email', email, error: 'Este correo no tiene acceso. Usa tu correo del instituto.' });
 		}
 
+		const wait = claimSend(email);
+		if (wait) return { step: 'code', email, notice: `Ya te enviamos un código. Puedes pedir otro en ${wait} s.` };
 		try {
-			const sent = await sendCode(email);
-			if ('wait' in sent) {
-				return { step: 'code', email, notice: `Ya te enviamos un código. Puedes pedir otro en ${sent.wait} s.` };
-			}
-			cookies.set(CODE_COOKIE, sent.token, { path: '/entrar', httpOnly: true, sameSite: 'lax', maxAge: CODE_TTL_S });
+			await auth.api.sendVerificationOTP({ body: { email, type: 'sign-in' } });
 		} catch (error) {
+			releaseSend(email);
 			console.error('[login] no se pudo enviar el correo', error);
 			return fail(500, { step: 'email', email, error: 'No pudimos enviar el correo. Inténtalo más tarde.' });
 		}
 		return { step: 'code', email };
 	},
 
-	verify: async ({ request, cookies }) => {
+	verify: async ({ request }) => {
 		const data = await request.formData();
 		const email = normalizeEmail(data.get('email'));
-		const code = String(data.get('code') ?? '');
-		if (!email || !checkCode(email, code, cookies.get(CODE_COOKIE))) {
-			return fail(400, { step: 'code', email: email ?? '', error: 'El código no es correcto o ha caducado.' });
+		const otp = String(data.get('code') ?? '').replace(/\D/g, '');
+		const wrong = () => fail(400, { step: 'code', email: email ?? '', error: 'El código no es correcto o ha caducado.' });
+		if (!email || !isAllowed(email)) return wrong();
+		try {
+			// Creates the user on their first login. The session cookie is set through sveltekitCookies.
+			await auth.api.signInEmailOTP({ body: { email, otp }, headers: request.headers });
+		} catch (error) {
+			if (error instanceof APIError) return wrong();
+			throw error;
 		}
-
-		cookies.delete(CODE_COOKIE, { path: '/entrar' });
-		cookies.set(SESSION_COOKIE, createSession(email), {
-			path: '/',
-			httpOnly: true,
-			sameSite: 'lax',
-			maxAge: SESSION_DAYS * 24 * 60 * 60
-		});
 		redirect(303, '/');
 	},
 
-	logout: ({ cookies }) => {
-		cookies.delete(SESSION_COOKIE, { path: '/' });
+	logout: async ({ request }) => {
+		await auth.api.signOut({ headers: request.headers }).catch(() => {});
 		redirect(303, '/entrar');
 	}
 };

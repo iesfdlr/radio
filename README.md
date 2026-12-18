@@ -1,8 +1,12 @@
 # Radio FDLR
 
-Private web player for Radio IES Fernando de los Ríos. Listeners log in with their school email (a 6-digit code is emailed to them) and then hear the AzuraCast station through this app.
+Private web player for Radio IES Fernando de los Ríos. Listeners log in with their school email (a 6-digit code is emailed to them, through [Better Auth](https://www.better-auth.com/)'s email OTP plugin) and then hear the AzuraCast station through this app.
 
 Everything runs on [Bun](https://bun.com/) (1.4 or newer): installs, builds, the dev server and production. `server.js` is the only thing exposed at fdlr.srizan.dev. It serves the SvelteKit app (`/`, `/entrar`, `/stream`, `/nowplaying`, `/art/*`) and passes every other path to AzuraCast, but only for people logged in to the radio or to AzuraCast itself. AzuraCast admins log in at `/login` as before.
+
+## Login
+
+Better Auth is set up in `src/lib/server/create-auth.ts`, which both SvelteKit and `server.js` use. Users, sessions and pending codes live in a SQLite file (`DATABASE_PATH`, by default `data/radio.sqlite`; in Docker, the `data` volume). Its tables are created or updated when the app starts. Better Auth's own endpoints answer under `/entrar/auth/`, ready for the browser client if, for example, passkeys are added.
 
 ## Configuration
 
@@ -29,4 +33,4 @@ doas sh deploy.sh        # redeploy the last image, for example after editing .e
 doas sh deploy.sh undo   # point the tunnel back at AzuraCast
 ```
 
-A deploy starts the new version next to the old one on the same port. The old one stops taking new connections and keeps playing to its listeners for up to `DRAIN_SECONDS` (default 600), and their players then reconnect by themselves with a gap of about a second. Login codes live in a signed cookie, so a code sent before a deploy still works after it.
+A deploy starts the new version next to the old one on the same port. The old one stops taking new connections and keeps playing to its listeners for up to `DRAIN_SECONDS` (default 600), and their players then reconnect by themselves with a gap of about a second. Both versions share the SQLite database, so sessions and a code sent before a deploy still work after it.

@@ -7,7 +7,13 @@ services:
     # Host networking lets the app reach AzuraCast and Icecast on 127.0.0.1.
     network_mode: host
     env_file: .env
+    # Users, sessions and pending login codes (SQLite), shared by the old and new version during a deploy.
+    volumes:
+      - data:/app/data
     environment:
       HOST: 127.0.0.1
       PORT: 3000
       ORIGIN: https://fdlr.srizan.dev
+
+volumes:
+  data:
