@@ -1,8 +1,9 @@
 #!/bin/sh
-# Builds and starts a new version next to the running one, then retires the old one without
-# cutting anyone off, and points the rathole tunnel (fdlr.srizan.dev) at the app if needed.
-# Run from this folder on the radio host: doas sh deploy.sh
-# Undo: doas sh deploy.sh undo
+# Pulls the app image from GHCR and starts it next to the running version, then retires the old
+# one without cutting anyone off, and points the rathole tunnel (fdlr.srizan.dev) at the app.
+#   doas sh deploy.sh        redeploy the latest image (for example after editing .env)
+#   doas sh deploy.sh undo   point the tunnel back at AzuraCast
+#   deploy.sh ci             used by GitHub Actions: reads a registry token and a commit SHA on stdin
 set -eu
 [ "$(id -u)" = 0 ] || { echo "Run with doas"; exit 1; }
 cd "$(dirname "$0")"
@@ -23,8 +24,21 @@ fi
 
 [ -f .env ] || { echo "Missing .env, copy .env.example and fill it in"; exit 1; }
 
-# The old version keeps serving while the new image builds.
-docker compose build
+# The old version keeps serving while the new image downloads.
+if [ "${1:-}" = ci ]; then
+	read -r token
+	read -r sha
+	echo "$sha" | grep -Eqx '[0-9a-f]{40}' || { echo "Bad commit SHA"; exit 1; }
+	export IMAGE_TAG=$sha
+	# The workflow's token expires when the job ends, so it is never kept.
+	echo "$token" | docker login ghcr.io -u github-actions --password-stdin >/dev/null
+	docker compose pull web
+	docker logout ghcr.io >/dev/null
+	# A manual redeploy (no token, so no pull) reuses whatever CI deployed last.
+	docker tag "ghcr.io/iesfdlr/radio:$sha" ghcr.io/iesfdlr/radio:latest
+else
+	docker compose pull web 2>/dev/null || echo "Could not pull, using the image already here"
+fi
 docker compose rm -f web >/dev/null # versions that finished draining earlier
 old=$(docker compose ps -q web)
 running=$(echo "$old" | grep -c . || true)

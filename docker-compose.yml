@@ -1,7 +1,8 @@
 name: radio-fdlr
 services:
   web:
-    build: .
+    # Built and published by .github/workflows/deploy.yml; deploy.sh pins IMAGE_TAG to a commit.
+    image: ghcr.io/iesfdlr/radio:${IMAGE_TAG:-latest}
     restart: unless-stopped
     # Host networking lets the app reach AzuraCast and Icecast on 127.0.0.1.
     network_mode: host

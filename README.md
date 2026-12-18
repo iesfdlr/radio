@@ -16,10 +16,14 @@ SESSION_SECRET=$(openssl rand -hex 32) ALLOWED_EMAIL_DOMAINS=g.educaand.es ALLOW
   AZURACAST_URL=http://radio npm run dev
 ```
 
-## Deploy on the radio host
+## Deploy
+
+Every push to `main` runs `.github/workflows/deploy.yml`: it builds the image, publishes it to `ghcr.io/iesfdlr/radio` (tagged `latest` and the commit SHA), joins the tailnet as an ephemeral `tag:ci` node, and runs `deploy.sh ci` on the radio host over Tailscale SSH. The host only pulls images; it never builds.
+
+On the radio host:
 
 ```sh
-doas sh deploy.sh        # build and switch to the new version without downtime
+doas sh deploy.sh        # redeploy the last image, for example after editing .env
 doas sh deploy.sh undo   # point the tunnel back at AzuraCast
 ```
 

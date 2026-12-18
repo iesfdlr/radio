@@ -1,0 +1,83 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time, in push order; a newer push waits for the running one.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=raw,value=${{ github.sha }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      packages: read
+    env:
+      HOST: ${{ vars.RADIO_HOST }}
+      TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+    steps:
+      - name: Check setup
+        id: setup
+        run: |
+          if [ -z "$TS_OAUTH_CLIENT_ID" ] || [ -z "$HOST" ]; then
+            echo "::warning::Autodeploy is not set up yet (TS_OAUTH_CLIENT_ID secret or RADIO_HOST variable missing). The image was published; skipping deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # An ephemeral node: it leaves the tailnet by itself when the job ends.
+      - uses: tailscale/github-action@v4
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          ping: ${{ vars.RADIO_HOST }}
+
+      - name: Deploy on the radio host
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          KNOWN_HOSTS: ${{ vars.RADIO_KNOWN_HOSTS }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The token lets the host pull this private image and expires when the job ends.
+          printf '%s\n%s\n' "$TOKEN" "$GITHUB_SHA" |
+            ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "srizan@$HOST" \
+              doas -n /home/srizan/radio-fdlr/deploy.sh ci
