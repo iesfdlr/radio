@@ -48,25 +48,24 @@ jobs:
       packages: read
     env:
       HOST: ${{ vars.RADIO_HOST }}
-      TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+      TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
     steps:
       - name: Check setup
         id: setup
         run: |
-          if [ -z "$TS_OAUTH_CLIENT_ID" ] || [ -z "$HOST" ]; then
-            echo "::warning::Autodeploy is not set up yet (TS_OAUTH_CLIENT_ID secret or RADIO_HOST variable missing). The image was published; skipping deploy."
+          if [ -z "$TS_AUTHKEY" ] || [ -z "$HOST" ]; then
+            echo "::warning::Autodeploy is not set up yet (TS_AUTHKEY secret or RADIO_HOST variable missing). The image was published; skipping deploy."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # An ephemeral node: it leaves the tailnet by itself when the job ends.
+      # TS_AUTHKEY must be reusable, ephemeral and tagged tag:ci, so each run joins as a
+      # temporary tag:ci machine that leaves the tailnet by itself when the job ends.
       - uses: tailscale/github-action@v4
         if: steps.setup.outputs.ready == 'true'
         with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:ci
+          authkey: ${{ secrets.TS_AUTHKEY }}
           ping: ${{ vars.RADIO_HOST }}
 
       - name: Deploy on the radio host

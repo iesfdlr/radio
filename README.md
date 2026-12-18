@@ -18,7 +18,7 @@ SESSION_SECRET=$(openssl rand -hex 32) ALLOWED_EMAIL_DOMAINS=g.educaand.es ALLOW
 
 ## Deploy
 
-Every push to `main` runs `.github/workflows/deploy.yml`: it builds the image, publishes it to `ghcr.io/iesfdlr/radio` (tagged `latest` and the commit SHA), joins the tailnet as an ephemeral `tag:ci` node, and runs `deploy.sh ci` on the radio host over Tailscale SSH. The host only pulls images; it never builds.
+Every push to `main` runs `.github/workflows/deploy.yml`: it builds the image, publishes it to `ghcr.io/iesfdlr/radio` (tagged `latest` and the commit SHA), joins the tailnet as an ephemeral `tag:ci` node using the `TS_AUTHKEY` secret (a reusable, ephemeral auth key tagged `tag:ci`), and runs `deploy.sh ci` on the radio host over Tailscale SSH. The host only pulls images; it never builds.
 
 On the radio host:
 
