@@ -7,6 +7,7 @@
 	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import Headphones from '@lucide/svelte/icons/headphones';
 	import LogOut from '@lucide/svelte/icons/log-out';
+	import UserRound from '@lucide/svelte/icons/user-round';
 	import Brand from '#lib/components/brand.svelte';
 	import Visualizer from '#lib/components/visualizer.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -229,6 +230,14 @@
 				<DropdownMenu.Content align="end" class="w-64">
 					<DropdownMenu.Label class="text-muted-foreground truncate font-normal">{data.email}</DropdownMenu.Label>
 					<DropdownMenu.Separator />
+					<DropdownMenu.Item>
+						{#snippet child({ props })}
+							<a href="/cuenta" {...props}>
+								<UserRound />
+								Contraseña y passkeys
+							</a>
+						{/snippet}
+					</DropdownMenu.Item>
 					<DropdownMenu.Item onSelect={() => logoutForm?.requestSubmit()}>
 						<LogOut />
 						Cerrar sesión

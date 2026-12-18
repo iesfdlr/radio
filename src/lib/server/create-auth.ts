@@ -6,12 +6,14 @@ import { Database } from 'bun:sqlite';
 import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import { emailOTP } from 'better-auth/plugins';
+import { passkey } from '@better-auth/passkey';
 import { Resend } from 'resend';
 import { isAllowed, type AllowList } from './allow.ts';
 
 export const AUTH_PATH = '/entrar/auth';
 export const SESSION_DAYS = 30;
 export const CODE_MINUTES = 10;
+export const MIN_PASSWORD_LENGTH = 8;
 
 export type AuthOptions = {
 	secret: string;
@@ -40,6 +42,8 @@ export function createAuth({ secret, origin, databasePath, allow, resendApiKey, 
 		database,
 		session: { expiresIn: SESSION_DAYS * 24 * 60 * 60 },
 		advanced: { cookiePrefix: 'radio' },
+		// Accounts are only created by the first email-code login; a password is added later from /cuenta.
+		emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: MIN_PASSWORD_LENGTH },
 		databaseHooks: {
 			user: {
 				create: {
@@ -73,6 +77,8 @@ export function createAuth({ secret, origin, databasePath, allow, resendApiKey, 
 					if (error) throw new Error(`Resend: ${error.message}`);
 				}
 			}),
+			// rpID and origin default to ORIGIN's host (localhost in dev). Registering needs a session.
+			passkey({ rpName: 'Radio FDLR' }),
 			...plugins
 		]
 	});

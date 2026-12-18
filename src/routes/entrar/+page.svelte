@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import { REGEXP_ONLY_DIGITS } from 'bits-ui';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import Fingerprint from '@lucide/svelte/icons/fingerprint';
 	import Brand from '#lib/components/brand.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -9,12 +11,43 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as Alert from '#lib/components/ui/alert/index.js';
+	import * as Tabs from '#lib/components/ui/tabs/index.js';
+	import { rememberMethod, type LoginMethod } from '#lib/login-method.ts';
 	import type { PageProps } from './$types';
 
-	let { form }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 	let sending = $state(false);
 	let code = $state('');
 	let verifyForm = $state<HTMLFormElement>();
+	// svelte-ignore state_referenced_locally
+	let method = $state<LoginMethod>(form?.step === 'password' ? 'password' : data.method);
+	// Errors from the passkey prompt, which runs in the browser rather than through a form action.
+	let passkeyError = $state('');
+
+	const intros: Record<LoginMethod, string> = {
+		code: 'Usa tu correo del instituto y te enviaremos un código.',
+		password: 'Entra con tu correo y la contraseña que creaste en tu cuenta.',
+		passkey: 'Entra con la huella, la cara o el PIN de tu dispositivo.'
+	};
+
+	async function signInWithPasskey() {
+		sending = true;
+		passkeyError = '';
+		try {
+			const { authClient, cancelled } = await import('#lib/auth-client.ts');
+			const { error } = await authClient.signIn.passkey();
+			if (!error) {
+				rememberMethod('passkey');
+				await goto('/', { invalidateAll: true });
+			} else if (!cancelled(error)) {
+				passkeyError = 'No reconocemos esta passkey. Entra con un código y añádela desde tu cuenta.';
+			}
+		} catch {
+			passkeyError = 'Tu navegador no puede usar passkeys aquí. Prueba con otro método.';
+		} finally {
+			sending = false;
+		}
+	}
 
 	const submit = () => {
 		sending = true;
@@ -85,34 +118,82 @@
 		{:else}
 			<Card.Header>
 				<h1 class="enter-mask text-4xl leading-none tracking-[-0.045em]"><span class="enter-rise">Entra para escuchar</span></h1>
-				<Card.Description>Usa tu correo del instituto y te enviaremos un código.</Card.Description>
+				<Card.Description>{intros[method]}</Card.Description>
 			</Card.Header>
 			<Card.Content>
-				<form method="POST" action="?/send" use:enhance={submit} class="grid gap-5">
-					<div class="grid gap-2">
-						<Label for="email" class="text-sm">Correo del instituto</Label>
-						<Input
-							id="email"
-							name="email"
-							type="email"
-							autocomplete="email"
-							placeholder="nombre@g.educaand.es"
-							value={form?.email ?? ''}
-							required
-						/>
-					</div>
-					<Button type="submit" size="lg" disabled={sending}>
-						{#if sending}<LoaderCircle class="animate-spin" />{/if}
-						Enviar código
-					</Button>
-				</form>
+				<Tabs.Root bind:value={method} onValueChange={() => (passkeyError = '')} class="gap-6">
+					<Tabs.List class="w-full group-data-horizontal/tabs:h-11" aria-label="Forma de entrar">
+						<Tabs.Trigger value="code">Código</Tabs.Trigger>
+						<Tabs.Trigger value="password">Contraseña</Tabs.Trigger>
+						<Tabs.Trigger value="passkey">Passkey</Tabs.Trigger>
+					</Tabs.List>
+
+					<Tabs.Content value="code">
+						<form method="POST" action="?/send" use:enhance={submit} class="grid gap-5">
+							<div class="grid gap-2">
+								<Label for="email" class="text-sm">Correo del instituto</Label>
+								<Input
+									id="email"
+									name="email"
+									type="email"
+									autocomplete="email"
+									placeholder="nombre@g.educaand.es"
+									value={form?.email ?? ''}
+									required
+								/>
+							</div>
+							<Button type="submit" size="lg" disabled={sending}>
+								{#if sending}<LoaderCircle class="animate-spin" />{/if}
+								Enviar código
+							</Button>
+						</form>
+					</Tabs.Content>
+
+					<Tabs.Content value="password">
+						<form method="POST" action="?/password" use:enhance={submit} class="grid gap-5">
+							<div class="grid gap-2">
+								<Label for="password-email" class="text-sm">Correo del instituto</Label>
+								<Input
+									id="password-email"
+									name="email"
+									type="email"
+									autocomplete="username"
+									placeholder="nombre@g.educaand.es"
+									value={form?.email ?? ''}
+									required
+								/>
+							</div>
+							<div class="grid gap-2">
+								<Label for="password" class="text-sm">Contraseña</Label>
+								<Input id="password" name="password" type="password" autocomplete="current-password" required />
+							</div>
+							<Button type="submit" size="lg" disabled={sending}>
+								{#if sending}<LoaderCircle class="animate-spin" />{/if}
+								Entrar
+							</Button>
+							<p class="text-muted-foreground text-sm">
+								¿Aún no tienes contraseña u olvidaste la tuya? Entra con un código y créala en tu cuenta.
+							</p>
+						</form>
+					</Tabs.Content>
+
+					<Tabs.Content value="passkey" class="grid gap-5">
+						<Button size="lg" onclick={signInWithPasskey} disabled={sending}>
+							{#if sending}<LoaderCircle class="animate-spin" />{:else}<Fingerprint />{/if}
+							Entrar con passkey
+						</Button>
+						<p class="text-muted-foreground text-sm">
+							La primera vez, entra con un código y añade una passkey desde tu cuenta.
+						</p>
+					</Tabs.Content>
+				</Tabs.Root>
 			</Card.Content>
 		{/if}
 	</Card.Root>
 
-	{#if form?.error}
+	{#if form?.error || passkeyError}
 		<Alert.Root variant="destructive">
-			<Alert.Description>{form.error}</Alert.Description>
+			<Alert.Description>{passkeyError || form?.error}</Alert.Description>
 		</Alert.Root>
 	{:else if form && 'notice' in form && form.notice}
 		<Alert.Root>

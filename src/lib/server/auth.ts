@@ -30,11 +30,6 @@ export const auth = createAuth({
 export const isAllowed = (email: string) => allowed(allow, email);
 export const sessionEmail = (headers: Headers) => readSession(auth, allow, headers);
 
-export function normalizeEmail(value: unknown) {
-	const email = String(value ?? '').trim().toLowerCase();
-	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
-}
-
 // Each new code replaces the previous one, so a quick second request would invalidate the code
 // already on its way. Losing this map on a restart is harmless.
 const RESEND_AFTER_MS = 60 * 1000;
@@ -51,3 +46,28 @@ export function claimSend(email: string) {
 }
 
 export const releaseSend = (email: string) => lastSent.delete(email);
+
+// Form actions call auth.api directly, which skips Better Auth's HTTP rate limit, so password
+// guesses are limited here: a few failures per address, then a pause.
+const MAX_FAILURES = 5;
+const LOCK_MS = 15 * 60 * 1000;
+const failures = new Map<string, { count: number; since: number }>();
+
+/** Minutes left before this address may try a password again, or 0. */
+export function passwordLocked(email: string) {
+	const entry = failures.get(email);
+	if (!entry || entry.count < MAX_FAILURES) return 0;
+	const left = entry.since + LOCK_MS - Date.now();
+	if (left <= 0) return failures.delete(email), 0;
+	return Math.ceil(left / 60000);
+}
+
+export function recordPasswordFailure(email: string) {
+	const now = Date.now();
+	for (const [address, entry] of failures) if (now - entry.since >= LOCK_MS) failures.delete(address);
+	const entry = failures.get(email) ?? { count: 0, since: now };
+	entry.count++;
+	failures.set(email, entry);
+}
+
+export const clearPasswordFailures = (email: string) => failures.delete(email);

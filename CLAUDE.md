@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A private web player for Radio IES Fernando de los Ríos. Listeners log in with an allowed email (6-digit code via Better Auth's email OTP plugin, sent with Resend), then hear an AzuraCast/Icecast station through this app. Everything runs on Bun (>= 1.4): installs, dev, build and production. User-facing text is in Spanish.
+A private web player for Radio IES Fernando de los Ríos. Listeners log in with an allowed email (a 6-digit code via Better Auth's email OTP plugin, sent with Resend; or, once they've set one up at `/cuenta`, a password or a passkey), then hear an AzuraCast/Icecast station through this app. Everything runs on Bun (>= 1.4): installs, dev, build and production. User-facing text is in Spanish.
 
 ## Commands
 
@@ -35,7 +35,8 @@ There are two layers, and changes often have to touch both:
 
 2. **SvelteKit app** (`src/`, adapter-bun, Svelte 5 with runes forced on for project files):
    - `src/hooks.server.ts` runs Better Auth migrations on startup (`init`), sets `locals.email` from the session, redirects unauthenticated HTML requests to `/entrar`, and mounts Better Auth's endpoints under `/entrar/auth/`.
-   - `/entrar` — login page; form actions `send`, `verify`, `logout` call `auth.api.*` on the server (no browser auth client).
+   - `/entrar` — login page with three selectable methods (code, password, passkey; the last one used is remembered in the `radio_login_method` cookie). Form actions `send`, `verify`, `password`, `logout` call `auth.api.*` on the server. Passkeys need WebAuthn in the page, so they use the browser client in `src/lib/auth-client.ts` (import it dynamically from event handlers; it touches `location`).
+   - `/cuenta` — set or replace the password (no current password needed: a session could get a code anyway) and add/remove passkeys. Accounts are still only created by the first code login (`disableSignUp`).
    - `/` — the player. `/nowplaying` returns JSON from AzuraCast's nowplaying API; `/stream` relays the Icecast mount so audio is only reachable with a session; `/art/[id]` proxies cover art.
 
 ### Shared auth code
