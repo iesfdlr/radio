@@ -14,7 +14,8 @@ const azuracast = new URL(process.env.AZURACAST_URL || 'http://127.0.0.1');
 const target = { host: azuracast.hostname, port: Number(azuracast.port || 80) };
 
 // Routes of this app; every other path belongs to AzuraCast.
-const APP_ROUTES = /^\/(?:$|entrar$|nowplaying$|stream$|art\/|_app\/|favicon\.svg$|robots\.txt$)/;
+// Pages also answer at <page>/__data.json, which SvelteKit fetches after form actions and navigation.
+const APP_ROUTES = /^\/(?:(?:entrar\/?)?(?:__data\.json)?$|nowplaying$|stream$|art\/|_app\/|favicon\.svg$|robots\.txt$)/;
 // AzuraCast pages anyone may open, so admins can log in.
 const AZURACAST_LOGIN = /^\/(?:login(?:\/|$)|forgot$|recover\/|static\/)/;
 

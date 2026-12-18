@@ -1,203 +1,124 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { REGEXP_ONLY_DIGITS } from 'bits-ui';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import Brand from '#lib/components/brand.svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import * as InputOTP from '#lib/components/ui/input-otp/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as Alert from '#lib/components/ui/alert/index.js';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
 	let sending = $state(false);
+	let code = $state('');
+	let verifyForm = $state<HTMLFormElement>();
 
 	const submit = () => {
 		sending = true;
 		return async ({ update }: { update: () => Promise<void> }) => {
 			await update();
 			sending = false;
+			code = '';
 		};
 	};
 </script>
 
-<main>
-	<div class="wordmark">Radio FDLR</div>
+<main class="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-8 px-5 py-10">
+	<Brand />
 
-	<section>
-		<h1>La radio del <em>instituto</em>, solo para el instituto.</h1>
-
+	<Card.Root>
 		{#if form?.step === 'code'}
-			<p class="lead">
-				Te hemos enviado un código de 6 cifras a <strong>{form.email}</strong>. Escríbelo aquí.
-			</p>
-			<form method="POST" action="?/verify" use:enhance={submit}>
-				<input type="hidden" name="email" value={form.email} />
-				<label>
-					<span>Código</span>
-					<!-- svelte-ignore a11y_autofocus -->
-					<input
-						class="code"
-						name="code"
-						inputmode="numeric"
-						autocomplete="one-time-code"
-						pattern="[0-9 ]*"
-						maxlength="7"
-						placeholder="000000"
-						required
-						autofocus
-					/>
-				</label>
-				<button disabled={sending}>{sending ? 'Comprobando…' : 'Entrar y escuchar'}</button>
-			</form>
-			<form method="POST" action="?/send" use:enhance={submit} class="secondary">
-				<input type="hidden" name="email" value={form.email} />
-				<button class="link" disabled={sending}>Enviar otro código</button>
-				<a href="/entrar" class="link">Usar otro correo</a>
-			</form>
+			<Card.Header>
+				<Card.Title class="text-xl">Revisa tu correo</Card.Title>
+				<Card.Description>
+					Hemos enviado un código de 6 cifras a
+					<span class="text-foreground font-medium break-all">{form.email}</span>. Caduca en 10 minutos.
+				</Card.Description>
+			</Card.Header>
+			<Card.Content class="grid gap-5">
+				<form method="POST" action="?/verify" use:enhance={submit} bind:this={verifyForm} class="grid gap-5">
+					<input type="hidden" name="email" value={form.email} />
+					<input type="hidden" name="code" value={code} />
+					<div class="grid gap-2">
+						<Label for="code">Código</Label>
+						<InputOTP.Root
+							id="code"
+							maxlength={6}
+							pattern={REGEXP_ONLY_DIGITS}
+							bind:value={code}
+							onComplete={() => verifyForm?.requestSubmit()}
+						>
+							{#snippet children({ cells })}
+								<InputOTP.Group>
+									{#each cells.slice(0, 3) as cell (cell)}
+										<InputOTP.Slot {cell} class="size-11 text-lg" />
+									{/each}
+								</InputOTP.Group>
+								<InputOTP.Separator />
+								<InputOTP.Group>
+									{#each cells.slice(3) as cell (cell)}
+										<InputOTP.Slot {cell} class="size-11 text-lg" />
+									{/each}
+								</InputOTP.Group>
+							{/snippet}
+						</InputOTP.Root>
+					</div>
+					<Button type="submit" size="lg" disabled={sending || code.length < 6}>
+						{#if sending}<LoaderCircle class="animate-spin" />{/if}
+						Entrar
+					</Button>
+				</form>
+				<form method="POST" action="?/send" use:enhance={submit} class="flex items-center justify-between">
+					<input type="hidden" name="email" value={form.email} />
+					<Button type="submit" variant="link" class="h-auto px-0 text-muted-foreground" disabled={sending}>
+						Enviar otro código
+					</Button>
+					<Button href="/entrar" variant="link" class="h-auto px-0 text-muted-foreground">Cambiar correo</Button>
+				</form>
+			</Card.Content>
 		{:else}
-			<p class="lead">Entra con tu correo del instituto y te enviaremos un código para escuchar.</p>
-			<form method="POST" action="?/send" use:enhance={submit}>
-				<label>
-					<span>Correo</span>
-					<!-- svelte-ignore a11y_autofocus -->
-					<input
-						name="email"
-						type="email"
-						autocomplete="email"
-						placeholder="nombre@g.educaand.es"
-						value={form?.email ?? ''}
-						required
-						autofocus
-					/>
-				</label>
-				<button disabled={sending}>{sending ? 'Enviando…' : 'Enviarme un código'}</button>
-			</form>
+			<Card.Header>
+				<Card.Title class="text-xl">Entra para escuchar</Card.Title>
+				<Card.Description>Usa tu correo del instituto y te enviaremos un código.</Card.Description>
+			</Card.Header>
+			<Card.Content>
+				<form method="POST" action="?/send" use:enhance={submit} class="grid gap-5">
+					<div class="grid gap-2">
+						<Label for="email">Correo</Label>
+						<Input
+							id="email"
+							name="email"
+							type="email"
+							autocomplete="email"
+							placeholder="nombre@g.educaand.es"
+							value={form?.email ?? ''}
+							class="h-10"
+							required
+						/>
+					</div>
+					<Button type="submit" size="lg" disabled={sending}>
+						{#if sending}<LoaderCircle class="animate-spin" />{/if}
+						Enviar código
+					</Button>
+				</form>
+			</Card.Content>
 		{/if}
+	</Card.Root>
 
-		{#if form?.error}
-			<p class="message error" role="alert">{form.error}</p>
-		{:else if form && 'notice' in form && form.notice}
-			<p class="message">{form.notice}</p>
-		{/if}
-	</section>
+	{#if form?.error}
+		<Alert.Root variant="destructive">
+			<Alert.Description>{form.error}</Alert.Description>
+		</Alert.Root>
+	{:else if form && 'notice' in form && form.notice}
+		<Alert.Root>
+			<Alert.Description>{form.notice}</Alert.Description>
+		</Alert.Root>
+	{/if}
 
-	<footer>
-		<span>IES Fernando de los Ríos · Málaga</span>
-		<a href="/login">Administración</a>
-	</footer>
+	<p class="text-muted-foreground text-center text-sm">
+		¿Gestionas la radio? <a href="/login" class="text-foreground underline underline-offset-4">Administración</a>
+	</p>
 </main>
-
-<style>
-	main {
-		min-height: 100dvh;
-		max-width: 30rem;
-		margin: 0 auto;
-		padding: 2rem 1.5rem;
-		display: grid;
-		grid-template-rows: auto 1fr auto;
-		gap: 2rem;
-	}
-	section {
-		align-self: center;
-	}
-	h1 {
-		font-size: clamp(2.1rem, 8vw, 2.9rem);
-		line-height: 1.02;
-		letter-spacing: -0.035em;
-		font-weight: 800;
-		margin: 0 0 1rem;
-	}
-	em {
-		font-style: normal;
-		color: var(--accent);
-	}
-	.lead {
-		color: var(--muted);
-		line-height: 1.5;
-		margin: 0 0 2rem;
-	}
-	.lead strong {
-		color: var(--paper);
-		word-break: break-all;
-	}
-	form {
-		display: grid;
-		gap: 1rem;
-	}
-	label {
-		display: grid;
-		gap: 0.4rem;
-	}
-	label span {
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.1em;
-		color: var(--muted);
-	}
-	input {
-		width: 100%;
-		background: var(--panel);
-		border: 1px solid var(--line);
-		border-radius: 0.9rem;
-		padding: 0.95rem 1rem;
-		font-size: 1.05rem;
-		outline: none;
-		transition: border-color 0.15s;
-	}
-	input:focus {
-		border-color: var(--accent);
-	}
-	.code {
-		font-size: 1.8rem;
-		letter-spacing: 0.4em;
-		text-align: center;
-		font-variant-numeric: tabular-nums;
-	}
-	button {
-		border: 0;
-		border-radius: 999px;
-		padding: 1rem;
-		font-weight: 700;
-		font-size: 1rem;
-		background: var(--accent);
-		color: var(--accent-ink);
-		cursor: pointer;
-		transition: transform 0.1s, opacity 0.15s;
-	}
-	button:active {
-		transform: scale(0.98);
-	}
-	button:disabled {
-		opacity: 0.6;
-		cursor: progress;
-	}
-	.secondary {
-		display: flex;
-		justify-content: space-between;
-		margin-top: 1rem;
-	}
-	.link {
-		background: none;
-		padding: 0;
-		color: var(--muted);
-		font-weight: 500;
-		font-size: 0.9rem;
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-	.message {
-		margin: 1.25rem 0 0;
-		padding: 0.8rem 1rem;
-		border-radius: 0.8rem;
-		background: var(--panel);
-		color: var(--muted);
-		font-size: 0.95rem;
-	}
-	.error {
-		background: #ff3b3b1c;
-		color: #ffb4a8;
-	}
-	footer {
-		display: flex;
-		justify-content: space-between;
-		color: var(--muted);
-		font-size: 0.8rem;
-	}
-	footer a {
-		color: inherit;
-	}
-</style>
