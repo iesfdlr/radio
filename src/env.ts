@@ -20,13 +20,12 @@ export const variables = defineEnvVars({
 		description: 'Comma-separated extra addresses that may log in, whatever their domain.',
 		schema: list
 	},
-	SMTP_URL: {
-		description:
-			'SMTP connection URL, such as smtps://user:pass@smtp.example.com:465. Without it, login codes are printed to the server log.',
+	RESEND_API_KEY: {
+		description: 'Resend API key (re_...). Without it, login codes are printed to the server log.',
 		schema: (value) => value || undefined
 	},
 	MAIL_FROM: {
-		description: 'Sender of login emails.',
+		description: 'Sender of login emails, on a domain verified in Resend.',
 		schema: (value) => value || 'Radio FDLR <radio@srizan.dev>'
 	},
 	AZURACAST_URL: {

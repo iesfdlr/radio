@@ -1,11 +1,11 @@
 import { randomInt } from 'node:crypto';
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 import {
 	ALLOWED_EMAIL_DOMAINS,
 	ALLOWED_EMAILS,
 	MAIL_FROM,
-	SESSION_SECRET,
-	SMTP_URL
+	RESEND_API_KEY,
+	SESSION_SECRET
 } from '$app/env/private';
 import * as session from './session.js';
 
@@ -30,7 +30,7 @@ export function normalizeEmail(value: unknown) {
 
 export const isAllowed = (email: string) => session.isAllowed(config, email);
 
-const transport = SMTP_URL ? nodemailer.createTransport(SMTP_URL) : null;
+const resend = RESEND_API_KEY ? new Resend(RESEND_API_KEY) : null;
 
 /** Sends a new code unless one went out less than a minute ago. Returns seconds to wait, or 0. */
 export async function sendCode(email: string) {
@@ -43,16 +43,17 @@ export async function sendCode(email: string) {
 	const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
 	pending.set(email, { hash: sign(`${email}:${code}`), expires: now + CODE_TTL_MS, sentAt: now, attempts: 0 });
 
-	if (!transport) {
+	if (!resend) {
 		console.log(`[login] código para ${email}: ${code}`);
 		return 0;
 	}
-	await transport.sendMail({
+	const { error } = await resend.emails.send({
 		from: MAIL_FROM,
 		to: email,
 		subject: `${code} es tu código para Radio FDLR`,
 		text: `Tu código para escuchar Radio IES Fernando de los Ríos es ${code}.\n\nCaduca en 10 minutos. Si no lo has pedido tú, ignora este correo.`
 	});
+	if (error) throw new Error(`Resend: ${error.message}`);
 	return 0;
 }
 

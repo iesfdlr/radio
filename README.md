@@ -6,7 +6,7 @@ Private web player for Radio IES Fernando de los Ríos. Listeners log in with th
 
 ## Configuration
 
-Copy `.env.example` to `.env` and fill it in. `ALLOWED_EMAIL_DOMAINS` and `ALLOWED_EMAILS` decide who can log in; removing an entry also ends that person's sessions. Without `SMTP_URL`, codes only appear in the server log.
+Copy `.env.example` to `.env` and fill it in. `ALLOWED_EMAIL_DOMAINS` and `ALLOWED_EMAILS` decide who can log in; removing an entry also ends that person's sessions. Codes are emailed through Resend: set `RESEND_API_KEY`, and `MAIL_FROM` on a domain verified in Resend. Without the key, codes only appear in the server log.
 
 ## Development
 

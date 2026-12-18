@@ -23,7 +23,7 @@
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@tailwindcss/vite": "^4.3.5",
-		"@types/nodemailer": "^8.0.2",
+		"@types/node": "^24.19.5",
 		"bits-ui": "^2.24.1",
 		"cn": "^0.5.2",
 		"shadcn-svelte": "^1.8.2",
@@ -37,6 +37,6 @@
 	},
 	"dependencies": {
 		"@fontsource-variable/schibsted-grotesk": "^5.3.1",
-		"nodemailer": "^10.6.7"
+		"resend": "^6.49.0"
 	}
 }
