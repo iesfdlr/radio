@@ -7,12 +7,14 @@
 	import Headphones from '@lucide/svelte/icons/headphones';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Brand from '#lib/components/brand.svelte';
+	import Visualizer from '#lib/components/visualizer.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Slider } from '#lib/components/ui/slider/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Avatar from '#lib/components/ui/avatar/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { tintOf } from '#lib/tint.ts';
 	import type { NowPlaying } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
@@ -27,6 +29,9 @@
 	let status = $state<'stopped' | 'loading' | 'playing'>('stopped');
 	let volume = $state(1);
 	let muted = $state(false);
+	let analyser = $state<AnalyserNode | null>(null);
+	let audioContext: AudioContext | null = null;
+	let tint = $state('hsl(212 70% 60%)');
 
 	const current = $derived(nowPlaying?.current);
 	const elapsed = $derived(
@@ -61,6 +66,14 @@
 	});
 
 	$effect(() => {
+		const art = current?.art;
+		if (!art) return;
+		let cancelled = false;
+		tintOf(art).then((colour) => !cancelled && colour && (tint = colour));
+		return () => (cancelled = true);
+	});
+
+	$effect(() => {
 		if (!current || !('mediaSession' in navigator)) return;
 		navigator.mediaSession.metadata = new MediaMetadata({
 			title: current.title,
@@ -70,8 +83,20 @@
 		});
 	});
 
+	// Browsers only allow audio processing after a click, so the analyser is built on the first play.
+	function connectAnalyser() {
+		if (audioContext) return audioContext.resume();
+		audioContext = new AudioContext();
+		const node = audioContext.createAnalyser();
+		node.fftSize = 1024;
+		node.smoothingTimeConstant = 0.75;
+		audioContext.createMediaElementSource(audio).connect(node).connect(audioContext.destination);
+		analyser = node;
+	}
+
 	function toggle() {
 		if (status === 'stopped') {
+			connectAnalyser();
 			// A fresh URL joins the broadcast live instead of resuming a stale buffer.
 			audio.src = `/stream?t=${Date.now()}`;
 			status = 'loading';
@@ -105,25 +130,25 @@
 
 <form method="POST" action="/entrar?/logout" bind:this={logoutForm} hidden></form>
 
-<div class="relative isolate min-h-dvh overflow-hidden">
+<div class="relative isolate min-h-dvh overflow-hidden" style:--tint={tint}>
 	{#if current}
-		<!-- The cover, blurred, tints the page with the colours of whatever is playing. -->
+		<!-- The cover, blurred, washes the page in the colours of whatever is playing. -->
 		<img
 			src={current.art}
 			alt=""
 			aria-hidden="true"
-			class="pointer-events-none absolute inset-x-0 -top-40 -z-10 h-[36rem] w-full scale-110 object-cover opacity-25 blur-3xl dark:opacity-20"
+			class="pointer-events-none absolute inset-0 -z-20 size-full scale-125 object-cover opacity-30 blur-[100px] saturate-150 dark:opacity-35"
 		/>
-		<div class="from-background/0 to-background absolute inset-x-0 top-0 -z-10 h-[36rem] bg-linear-to-b"></div>
+		<div class="to-background absolute inset-0 -z-10 bg-linear-to-b from-transparent via-background/40"></div>
 	{/if}
 
-	<div class="mx-auto grid w-full max-w-5xl gap-10 px-5 py-5 sm:px-8 sm:py-8">
+	<div class="mx-auto grid w-full max-w-6xl gap-10 px-5 py-5 sm:px-8 sm:py-8">
 		<header class="flex items-center justify-between">
 			<Brand />
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger class="focus-visible:ring-ring/40 rounded-full outline-none focus-visible:ring-3">
 					<Avatar.Root class="size-9">
-						<Avatar.Fallback class="bg-secondary text-secondary-foreground font-medium">{initial}</Avatar.Fallback>
+						<Avatar.Fallback class="bg-background/60 font-medium backdrop-blur">{initial}</Avatar.Fallback>
 					</Avatar.Root>
 					<span class="sr-only">Cuenta</span>
 				</DropdownMenu.Trigger>
@@ -139,12 +164,10 @@
 		</header>
 
 		{#if nowPlaying && current}
-			<section class="grid items-center gap-8 md:grid-cols-[minmax(0,20rem)_1fr] md:gap-12">
-				<img
-					src={current.art}
-					alt="Portada de {current.album || current.title}"
-					class="bg-muted ring-foreground/5 mx-auto aspect-square w-full max-w-80 rounded-3xl object-cover shadow-2xl shadow-black/20 ring-1"
-				/>
+			<section class="grid items-center gap-6 md:grid-cols-[minmax(0,30rem)_1fr] md:gap-14">
+				<div class="mx-auto w-full max-w-md md:max-w-none">
+					<Visualizer {analyser} playing={status === 'playing'} art={current.art} {tint} />
+				</div>
 
 				<div class="grid gap-6">
 					<div class="flex flex-wrap gap-2">
@@ -153,24 +176,24 @@
 						{:else if !nowPlaying.online}
 							<Badge variant="secondary">Fuera de emisión</Badge>
 						{/if}
-						<Badge variant="secondary">
+						<Badge variant="secondary" class="bg-background/60 backdrop-blur">
 							<Headphones />
 							{nowPlaying.listeners}
 							{nowPlaying.listeners === 1 ? 'oyente' : 'oyentes'}
 						</Badge>
 					</div>
 
-					<div class="grid gap-2">
-						<h1 class="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-5xl">{current.title}</h1>
-						<p class="text-muted-foreground text-lg">
+					<div class="grid gap-3">
+						<h1 class="text-4xl leading-[1.02] font-bold tracking-tight text-balance sm:text-6xl">{current.title}</h1>
+						<p class="text-muted-foreground text-lg sm:text-xl">
 							{current.artist}{#if current.album}<span class="text-muted-foreground/70">, {current.album}</span>{/if}
 						</p>
 					</div>
 
 					<div class="grid gap-2">
-						<div class="bg-muted h-1.5 overflow-hidden rounded-full">
+						<div class="bg-foreground/10 h-1.5 overflow-hidden rounded-full">
 							<div
-								class="bg-primary h-full rounded-full transition-[width] duration-1000 ease-linear"
+								class="h-full rounded-full bg-(--tint) transition-[width,background-color] duration-1000 ease-linear"
 								style:width="{(elapsed / current.duration) * 100}%"
 							></div>
 						</div>
@@ -183,7 +206,7 @@
 					<div class="flex items-center gap-5">
 						<Button
 							onclick={toggle}
-							class="size-16 rounded-full shadow-lg shadow-primary/25 [&_svg:not([class*='size-'])]:size-6"
+							class="size-16 rounded-full bg-(--tint) text-black shadow-xl shadow-(color:--tint)/40 hover:bg-(--tint) hover:brightness-110 [&_svg:not([class*='size-'])]:size-6"
 							aria-label={status === 'stopped' ? 'Escuchar' : 'Parar'}
 						>
 							{#if status === 'stopped'}
@@ -210,25 +233,21 @@
 			</section>
 
 			{#if nowPlaying.history.length}
-				<Card.Root>
-					<Card.Header>
-						<Card.Title>Antes ha sonado</Card.Title>
-					</Card.Header>
-					<Card.Content>
-						<ol class="-mx-2 grid">
-							{#each nowPlaying.history as track (track.playedAt)}
-								<li class="hover:bg-muted/60 flex items-center gap-4 rounded-xl px-2 py-2.5">
-									<img src={track.art} alt="" loading="lazy" class="bg-muted size-11 shrink-0 rounded-lg object-cover" />
-									<div class="grid min-w-0 flex-1">
-										<span class="truncate font-medium">{track.title}</span>
-										<span class="text-muted-foreground truncate text-sm">{track.artist}</span>
-									</div>
-									<time class="text-muted-foreground text-sm">{clock(track.playedAt)}</time>
-								</li>
-							{/each}
-						</ol>
-					</Card.Content>
-				</Card.Root>
+				<section class="grid gap-3">
+					<h2 class="text-lg font-semibold">Antes ha sonado</h2>
+					<ol class="-mx-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+						{#each nowPlaying.history as track (track.playedAt)}
+							<li class="hover:bg-background/50 flex items-center gap-3 rounded-2xl p-2 transition-colors">
+								<img src={track.art} alt="" loading="lazy" class="bg-muted size-12 shrink-0 rounded-xl object-cover" />
+								<div class="grid min-w-0 flex-1">
+									<span class="truncate font-medium">{track.title}</span>
+									<span class="text-muted-foreground truncate text-sm">{track.artist}</span>
+								</div>
+								<time class="text-muted-foreground pr-1 text-sm">{clock(track.playedAt)}</time>
+							</li>
+						{/each}
+					</ol>
+				</section>
 			{/if}
 		{:else}
 			<Card.Root class="mx-auto w-full max-w-md">
