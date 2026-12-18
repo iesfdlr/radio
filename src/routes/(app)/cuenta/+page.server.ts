@@ -3,14 +3,13 @@ import { auth } from '#lib/server/auth.ts';
 import { deletePasskeyForm, parseForm, setPasswordForm } from '#lib/server/forms.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, request }) => {
+export const load: PageServerLoad = async ({ request }) => {
 	const { headers } = request;
 	const [accounts, passkeys] = await Promise.all([
 		auth.api.listUserAccounts({ headers }),
 		auth.api.listPasskeys({ headers })
 	]);
 	return {
-		email: locals.email!,
 		hasPassword: accounts.some((account) => account.providerId === 'credential'),
 		passkeys: passkeys.map(({ id, name, createdAt }) => ({ id, name: name || 'Passkey', createdAt: new Date(createdAt) }))
 	};

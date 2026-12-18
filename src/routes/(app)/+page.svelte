@@ -6,15 +6,11 @@
 	import Volume2 from '@lucide/svelte/icons/volume-2';
 	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import Headphones from '@lucide/svelte/icons/headphones';
-	import LogOut from '@lucide/svelte/icons/log-out';
-	import UserRound from '@lucide/svelte/icons/user-round';
-	import Brand from '#lib/components/brand.svelte';
 	import Visualizer from '#lib/components/visualizer.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Slider } from '#lib/components/ui/slider/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Avatar from '#lib/components/ui/avatar/index.js';
-	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { headerItems } from '#lib/header.svelte.ts';
 	import { tintOf } from '#lib/tint.ts';
 	import type { NowPlaying } from '#lib/types.ts';
 	import type { PageProps } from './$types';
@@ -26,7 +22,6 @@
 	let fetchedAt = $state(Date.now());
 	let now = $state(Date.now());
 	let audio: HTMLAudioElement;
-	let logoutForm = $state<HTMLFormElement>();
 	let status = $state<'stopped' | 'loading' | 'playing'>('stopped');
 	// The slider's position (0–1). Loudness is heard logarithmically, so the element gets its square:
 	// with a linear mapping, the top half of the slider would barely sound different.
@@ -40,7 +35,8 @@
 	const elapsed = $derived(
 		current ? Math.min(current.duration, current.elapsed + (now - fetchedAt) / 1000) : 0
 	);
-	const initial = $derived(data.email[0]?.toUpperCase() ?? '?');
+
+	headerItems(stationStatus);
 
 	async function refresh() {
 		const response = await fetch('/nowplaying').catch(() => null);
@@ -186,7 +182,23 @@
 	onended={reconnect}
 ></audio>
 
-<form method="POST" action="/entrar?/logout" bind:this={logoutForm} hidden></form>
+<!-- Shown in the shared header, next to the profile button. -->
+{#snippet stationStatus()}
+	{#if nowPlaying}
+		<div class="enter-follow flex items-center gap-3 font-mono text-[13px]">
+			{#if nowPlaying.live}
+				<span class="bg-live text-live-foreground rounded-full px-3 py-1.5 font-medium">En directo con {nowPlaying.live}</span>
+			{:else if !nowPlaying.online}
+				<span class="rounded-full bg-white/8 px-3 py-1.5">Fuera de emisión</span>
+			{/if}
+			<span class="text-muted-foreground flex items-center gap-1.5" title="Oyentes ahora">
+				<Headphones class="size-3.5" />
+				{nowPlaying.listeners}
+				<span class="sr-only">{nowPlaying.listeners === 1 ? 'oyente' : 'oyentes'}</span>
+			</span>
+		</div>
+	{/if}
+{/snippet}
 
 <!-- The player is always dark: the cover's colour washes over it like stage light. -->
 <div class="scheme-dark bg-background text-foreground relative isolate min-h-dvh overflow-clip [--slider-fill:var(--tint)]" style:--tint={tint}>
@@ -203,48 +215,7 @@
 	<div class="glow pointer-events-none absolute inset-0 -z-20"></div>
 	<div class="grain pointer-events-none absolute inset-0 -z-10"></div>
 
-	<div class="mx-auto flex min-h-dvh w-full max-w-7xl flex-col px-4 sm:px-8 lg:px-12">
-		<header class="flex h-18 items-center justify-between gap-4">
-			<Brand />
-			{#if nowPlaying}
-				<div class="enter-follow ml-auto flex items-center gap-3 font-mono text-[13px]">
-					{#if nowPlaying.live}
-						<span class="bg-live text-live-foreground rounded-full px-3 py-1.5 font-medium">En directo con {nowPlaying.live}</span>
-					{:else if !nowPlaying.online}
-						<span class="rounded-full bg-white/8 px-3 py-1.5">Fuera de emisión</span>
-					{/if}
-					<span class="text-muted-foreground flex items-center gap-1.5" title="Oyentes ahora">
-						<Headphones class="size-3.5" />
-						{nowPlaying.listeners}
-						<span class="sr-only">{nowPlaying.listeners === 1 ? 'oyente' : 'oyentes'}</span>
-					</span>
-				</div>
-			{/if}
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger class="rounded-full">
-					<Avatar.Root class="size-11">
-						<Avatar.Fallback class="bg-white/10 font-medium">{initial}</Avatar.Fallback>
-					</Avatar.Root>
-					<span class="sr-only">Cuenta</span>
-				</DropdownMenu.Trigger>
-				<DropdownMenu.Content align="end" class="w-64">
-					<DropdownMenu.Label class="text-muted-foreground truncate font-normal">{data.email}</DropdownMenu.Label>
-					<DropdownMenu.Separator />
-					<DropdownMenu.Item>
-						{#snippet child({ props })}
-							<a href="/cuenta" {...props}>
-								<UserRound />
-								Contraseña y passkeys
-							</a>
-						{/snippet}
-					</DropdownMenu.Item>
-					<DropdownMenu.Item onSelect={() => logoutForm?.requestSubmit()}>
-						<LogOut />
-						Cerrar sesión
-					</DropdownMenu.Item>
-				</DropdownMenu.Content>
-			</DropdownMenu.Root>
-		</header>
+	<div class="mx-auto flex min-h-dvh w-full max-w-7xl flex-col px-4 pt-18 sm:px-8 lg:px-12">
 
 		{#if nowPlaying && current}
 			<main class="flex flex-1 flex-col gap-10 pb-6 lg:pb-8">

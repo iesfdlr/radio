@@ -1,13 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Fingerprint from '@lucide/svelte/icons/fingerprint';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import Brand from '#lib/components/brand.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -78,14 +76,7 @@
 <div class="scheme-dark bg-background text-foreground relative isolate min-h-dvh overflow-clip">
 <div class="stage pointer-events-none absolute inset-0 -z-20"></div>
 <div class="grain pointer-events-none absolute inset-0 -z-10"></div>
-<div class="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 sm:px-6">
-	<header class="flex h-18 items-center justify-between gap-4">
-		<Brand />
-		<Button href="/" variant="ghost" size="lg" class="-mr-3 hover:bg-white/10">
-			<ArrowLeft />
-			Volver a la radio
-		</Button>
-	</header>
+<div class="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 pt-18 sm:px-6">
 
 	<main class="grid gap-6 py-8">
 		<div class="grid gap-2">
