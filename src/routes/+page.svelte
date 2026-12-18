@@ -94,18 +94,40 @@
 		analyser = node;
 	}
 
+	// If the connection drops (a deploy, a network blip), rejoin the stream instead of stopping.
+	let retries = 0;
+	let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function start() {
+		// A fresh URL joins the broadcast live instead of resuming a stale buffer.
+		audio.src = `/stream?t=${Date.now()}`;
+		return audio.play();
+	}
+
+	function stop() {
+		status = 'stopped';
+		clearTimeout(retryTimer);
+		audio.pause();
+		audio.removeAttribute('src');
+		audio.load();
+	}
+
+	function reconnect() {
+		if (status === 'stopped') return;
+		if (retries >= 5) return stop();
+		status = 'loading';
+		clearTimeout(retryTimer);
+		retryTimer = setTimeout(() => status !== 'stopped' && start().catch(() => {}), 500 * 2 ** retries++);
+	}
+
 	function toggle() {
 		if (status === 'stopped') {
 			connectAnalyser();
-			// A fresh URL joins the broadcast live instead of resuming a stale buffer.
-			audio.src = `/stream?t=${Date.now()}`;
+			retries = 0;
 			status = 'loading';
-			audio.play().catch(() => (status = 'stopped'));
+			start().catch(() => (status = 'stopped'));
 		} else {
-			audio.pause();
-			audio.removeAttribute('src');
-			audio.load();
-			status = 'stopped';
+			stop();
 		}
 	}
 
@@ -123,9 +145,13 @@
 	bind:this={audio}
 	bind:volume
 	bind:muted
-	onplaying={() => (status = 'playing')}
+	onplaying={() => {
+		status = 'playing';
+		retries = 0;
+	}}
 	onwaiting={() => status !== 'stopped' && (status = 'loading')}
-	onerror={() => status !== 'stopped' && (status = 'stopped')}
+	onerror={reconnect}
+	onended={reconnect}
 ></audio>
 
 <form method="POST" action="/entrar?/logout" bind:this={logoutForm} hidden></form>

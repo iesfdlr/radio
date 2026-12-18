@@ -18,8 +18,13 @@ const CODE_TTL_MS = 10 * 60 * 1000;
 const RESEND_AFTER_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
 
-type PendingCode = { hash: string; expires: number; sentAt: number; attempts: number };
-const pending = new Map<string, PendingCode>();
+// The pending code travels in a cookie (CODE_COOKIE), signed so only this server can make one.
+// That way a code sent by one running version still works on the next one during a deploy.
+// These maps only rate-limit, so losing them on restart is harmless.
+export const CODE_COOKIE = 'radio_code';
+export const CODE_TTL_S = CODE_TTL_MS / 1000;
+const lastSent = new Map<string, number>();
+const attempts = new Map<string, { count: number; expires: number }>();
 
 const sign = (value: string) => session.sign(SESSION_SECRET, value);
 
@@ -32,20 +37,24 @@ export const isAllowed = (email: string) => session.isAllowed(config, email);
 
 const resend = RESEND_API_KEY ? new Resend(RESEND_API_KEY) : null;
 
-/** Sends a new code unless one went out less than a minute ago. Returns seconds to wait, or 0. */
-export async function sendCode(email: string) {
+/**
+ * Emails a new code, unless one went out to this address less than a minute ago.
+ * Returns the token to keep in CODE_COOKIE, or the seconds to wait.
+ */
+export async function sendCode(email: string): Promise<{ token: string } | { wait: number }> {
 	const now = Date.now();
-	const existing = pending.get(email);
-	if (existing && now - existing.sentAt < RESEND_AFTER_MS) {
-		return Math.ceil((RESEND_AFTER_MS - (now - existing.sentAt)) / 1000);
-	}
+	const sentAt = lastSent.get(email) ?? 0;
+	if (now - sentAt < RESEND_AFTER_MS) return { wait: Math.ceil((RESEND_AFTER_MS - (now - sentAt)) / 1000) };
+	for (const [address, time] of lastSent) if (now - time >= RESEND_AFTER_MS) lastSent.delete(address);
+	lastSent.set(email, now);
 
 	const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-	pending.set(email, { hash: sign(`${email}:${code}`), expires: now + CODE_TTL_MS, sentAt: now, attempts: 0 });
+	const expires = now + CODE_TTL_MS;
+	const token = `${expires}.${sign(`${email}:${code}:${expires}`)}`;
 
 	if (!resend) {
 		console.log(`[login] código para ${email}: ${code}`);
-		return 0;
+		return { token };
 	}
 	const { error } = await resend.emails.send({
 		from: MAIL_FROM,
@@ -53,19 +62,24 @@ export async function sendCode(email: string) {
 		subject: `${code} es tu código para Radio FDLR`,
 		text: `Tu código para escuchar Radio IES Fernando de los Ríos es ${code}.\n\nCaduca en 10 minutos. Si no lo has pedido tú, ignora este correo.`
 	});
-	if (error) throw new Error(`Resend: ${error.message}`);
-	return 0;
+	if (error) {
+		lastSent.delete(email);
+		throw new Error(`Resend: ${error.message}`);
+	}
+	return { token };
 }
 
-export function checkCode(email: string, code: string) {
-	const entry = pending.get(email);
-	if (!entry || entry.expires < Date.now() || entry.attempts >= MAX_ATTEMPTS) {
-		pending.delete(email);
-		return false;
-	}
-	entry.attempts++;
-	if (!session.equal(entry.hash, sign(`${email}:${code.replace(/\D/g, '')}`))) return false;
-	pending.delete(email);
+export function checkCode(email: string, code: string, token: string | undefined) {
+	const [expires, hash] = token?.split('.') ?? [];
+	const now = Date.now();
+	if (!hash || Number(expires) < now) return false;
+	for (const [key, entry] of attempts) if (entry.expires < now) attempts.delete(key);
+	const tries = attempts.get(hash) ?? { count: 0, expires: Number(expires) };
+	if (tries.count >= MAX_ATTEMPTS) return false;
+	tries.count++;
+	attempts.set(hash, tries);
+	if (!session.equal(hash, sign(`${email}:${code.replace(/\D/g, '')}:${expires}`))) return false;
+	tries.count = MAX_ATTEMPTS; // a code works once
 	return true;
 }
 

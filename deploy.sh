@@ -1,13 +1,16 @@
 #!/bin/sh
-# Builds and starts the frontend, then points the rathole tunnel (fdlr.srizan.dev) at it.
+# Builds and starts a new version next to the running one, then retires the old one without
+# cutting anyone off, and points the rathole tunnel (fdlr.srizan.dev) at the app if needed.
 # Run from this folder on the radio host: doas sh deploy.sh
 # Undo: doas sh deploy.sh undo
 set -eu
 [ "$(id -u)" = 0 ] || { echo "Run with doas"; exit 1; }
 cd "$(dirname "$0")"
 RATHOLE=/home/srizan/rathole
+APP=127.0.0.1:3000
 
 tunnel() {
+	grep -qx "local_addr = \"$1\"" $RATHOLE/client.toml && return
 	sed -i "s#^local_addr = .*#local_addr = \"$1\"#" $RATHOLE/client.toml
 	(cd $RATHOLE && docker compose up -d --force-recreate)
 }
@@ -20,17 +23,37 @@ fi
 
 [ -f .env ] || { echo "Missing .env, copy .env.example and fill it in"; exit 1; }
 
-docker compose up -d --build
+# The old version keeps serving while the new image builds.
+docker compose build
+docker compose rm -f web >/dev/null # versions that finished draining earlier
+old=$(docker compose ps -q web)
+running=$(echo "$old" | grep -c . || true)
+
+# Both versions listen on the same port (SO_REUSEPORT) until the old one stops listening.
+docker compose up -d --no-deps --no-recreate --scale web=$((running + 1)) web
+new=$(docker compose ps -q web | grep -vxF "${old:-none}")
 for _ in $(seq 30); do
-	curl -sf -o /dev/null http://127.0.0.1:3000/entrar && break
+	docker logs "$new" 2>&1 | grep -q Listening && break
 	sleep 1
 done
-curl -sf -o /dev/null http://127.0.0.1:3000/entrar || { echo "App did not start:"; docker compose logs --tail 30; exit 1; }
+if ! docker logs "$new" 2>&1 | grep -q Listening; then
+	echo "New version did not start, keeping the old one:"
+	docker logs --tail 30 "$new"
+	docker rm -f "$new" >/dev/null
+	exit 1
+fi
 
-tunnel 127.0.0.1:3000
-sleep 5
+# The old version stops taking connections, keeps playing to its listeners for up to
+# DRAIN_SECONDS, then exits; their players reconnect to the new version by themselves.
+for container in $old; do
+	docker update --restart=no "$container" >/dev/null
+	docker kill -s TERM "$container" >/dev/null
+done
+
+tunnel $APP
+sleep 2
 if curl -s https://fdlr.srizan.dev/entrar | grep -q 'Radio FDLR'; then
-	echo "OK: https://fdlr.srizan.dev now requires login"
+	echo "OK: https://fdlr.srizan.dev is running the new version"
 else
 	echo "Public site did not answer, pointing the tunnel back at AzuraCast"
 	tunnel 127.0.0.1:80

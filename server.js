@@ -96,4 +96,28 @@ server.on('upgrade', async (req, socket, head) => {
 
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || '0.0.0.0';
-server.listen(port, host, () => console.log(`Listening on http://${host}:${port}`));
+// reusePort lets a new version bind the same port while this one still runs; the kernel
+// spreads new connections between them until this one stops listening.
+server.listen({ port, host, reusePort: true }, () => console.log(`Listening on http://${host}:${port}`));
+
+// On SIGTERM (a deploy), stop taking new connections but keep playing to current listeners,
+// for at most DRAIN_SECONDS; their players then reconnect to the new version.
+let draining = false;
+const open = new Set();
+server.on('connection', (socket) => {
+	open.add(socket);
+	socket.on('close', () => {
+		open.delete(socket);
+		if (draining && open.size === 0) process.exit(0);
+	});
+});
+process.on('SIGTERM', () => {
+	if (draining) return;
+	draining = true;
+	const seconds = Number(process.env.DRAIN_SECONDS || 600);
+	console.log(`Draining ${open.size} connections for up to ${seconds} s`);
+	server.close();
+	server.closeIdleConnections();
+	if (open.size === 0) process.exit(0);
+	setTimeout(() => process.exit(0), seconds * 1000).unref();
+});

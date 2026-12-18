@@ -19,6 +19,8 @@ SESSION_SECRET=$(openssl rand -hex 32) ALLOWED_EMAIL_DOMAINS=g.educaand.es ALLOW
 ## Deploy on the radio host
 
 ```sh
-doas sh deploy.sh        # build, start, point the rathole tunnel at the app
+doas sh deploy.sh        # build and switch to the new version without downtime
 doas sh deploy.sh undo   # point the tunnel back at AzuraCast
 ```
+
+A deploy starts the new version next to the old one on the same port. The old one stops taking new connections and keeps playing to its listeners for up to `DRAIN_SECONDS` (default 600), and their players then reconnect by themselves with a gap of about a second. Login codes live in a signed cookie, so a code sent before a deploy still works after it.
