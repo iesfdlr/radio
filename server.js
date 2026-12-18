@@ -23,7 +23,7 @@ const client = `${import.meta.dir}/build/client`;
 // Routes of this app; every other path belongs to AzuraCast.
 // Pages also answer at <page>/__data.json, which SvelteKit fetches after form actions and navigation.
 // Better Auth's endpoints live under /entrar/auth/.
-const APP_ROUTES = /^\/(?:entrar\/auth\/|(?:entrar\/?)?(?:__data\.json)?$|cuenta\/?(?:__data\.json)?$|nowplaying$|stream$|art\/|_app\/|favicon\.svg$|robots\.txt$)/;
+const APP_ROUTES = /^\/(?:entrar\/auth\/|(?:entrar\/?)?(?:__data\.json)?$|cuenta\/?(?:__data\.json)?$|cap\/|nowplaying$|stream$|art\/|_app\/|favicon\.svg$|robots\.txt$)/;
 // Built files served as they are, without going through SvelteKit.
 const STATIC = /^\/(?:_app\/|robots\.txt$)/;
 // AzuraCast pages anyone may open, so admins can log in.

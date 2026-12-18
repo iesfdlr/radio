@@ -4,31 +4,32 @@
 	import { REGEXP_ONLY_DIGITS } from 'bits-ui';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Fingerprint from '@lucide/svelte/icons/fingerprint';
+	import Mail from '@lucide/svelte/icons/mail';
 	import Brand from '#lib/components/brand.svelte';
+	import Captcha from '#lib/components/captcha.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as InputOTP from '#lib/components/ui/input-otp/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as Alert from '#lib/components/ui/alert/index.js';
-	import * as Tabs from '#lib/components/ui/tabs/index.js';
-	import { rememberMethod, type LoginMethod } from '#lib/login-method.ts';
+	import { rememberMethod } from '#lib/login-method.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	let sending = $state(false);
 	let code = $state('');
 	let verifyForm = $state<HTMLFormElement>();
-	// svelte-ignore state_referenced_locally
-	let method = $state<LoginMethod>(form?.step === 'password' ? 'password' : data.method);
+	let solved = $state(false);
 	// Errors from the passkey prompt, which runs in the browser rather than through a form action.
 	let passkeyError = $state('');
 
-	const intros: Record<LoginMethod, string> = {
-		code: 'Usa tu correo del instituto y te enviaremos un código.',
-		password: 'Entra con tu correo y la contraseña que creaste en tu cuenta.',
-		passkey: 'Entra con la huella, la cara o el PIN de tu dispositivo.'
-	};
+	// The account's methods, the one used last on this device first. The email code is always offered last.
+	const options = $derived.by(() => {
+		if (form?.step !== 'methods') return [];
+		const available = (['passkey', 'password'] as const).filter((method) => form.methods[method]);
+		return available.toSorted((a, b) => Number(b === data.method) - Number(a === data.method));
+	});
 
 	async function signInWithPasskey() {
 		sending = true;
@@ -40,7 +41,7 @@
 				rememberMethod('passkey');
 				await goto('/', { invalidateAll: true });
 			} else if (!cancelled(error)) {
-				passkeyError = 'No reconocemos esta passkey. Entra con un código y añádela desde tu cuenta.';
+				passkeyError = 'No reconocemos esta passkey. Prueba con otro método.';
 			}
 		} catch {
 			passkeyError = 'Tu navegador no puede usar passkeys aquí. Prueba con otro método.';
@@ -51,6 +52,8 @@
 
 	const submit = () => {
 		sending = true;
+		passkeyError = '';
+		solved = false;
 		return async ({ update }: { update: () => Promise<void> }) => {
 			await update();
 			sending = false;
@@ -77,6 +80,7 @@
 			<Card.Content class="grid gap-5">
 				<form method="POST" action="?/verify" use:enhance={submit} bind:this={verifyForm} class="grid gap-5">
 					<input type="hidden" name="email" value={form.email} />
+					<input type="hidden" name="ticket" value={form.ticket} />
 					<input type="hidden" name="code" value={code} />
 					<div class="grid gap-2">
 						<Label for="code">Código</Label>
@@ -109,84 +113,95 @@
 				</form>
 				<form method="POST" action="?/send" use:enhance={submit} class="flex items-center justify-between">
 					<input type="hidden" name="email" value={form.email} />
+					<input type="hidden" name="ticket" value={form.ticket} />
 					<Button type="submit" variant="link" class="h-11 px-0 text-muted-foreground" disabled={sending}>
 						Enviar otro código
 					</Button>
 					<Button href="/entrar" variant="link" class="h-11 px-0 text-muted-foreground">Cambiar correo</Button>
 				</form>
 			</Card.Content>
+		{:else if form?.step === 'methods'}
+			<Card.Header>
+				<h1 class="enter-mask text-4xl leading-none tracking-[-0.045em]"><span class="enter-rise">Elige cómo entrar</span></h1>
+				<Card.Description>
+					<span class="text-foreground font-medium break-all">{form.email}</span>
+					<a href="/entrar" class="link ml-1">Cambiar</a>
+				</Card.Description>
+			</Card.Header>
+			<Card.Content class="grid gap-5">
+				{#each options as option, index (option)}
+					{#if index > 0}
+						<div class="text-muted-foreground flex items-center gap-3 text-sm" aria-hidden="true">
+							<span class="h-px flex-1 bg-white/10"></span>o<span class="h-px flex-1 bg-white/10"></span>
+						</div>
+					{/if}
+					{#if option === 'passkey'}
+						<Button size="lg" variant={index === 0 ? 'default' : 'secondary'} onclick={signInWithPasskey} disabled={sending}>
+							<Fingerprint />
+							Entrar con passkey
+						</Button>
+					{:else}
+						<form method="POST" action="?/password" use:enhance={submit} class="grid gap-3">
+							<input type="hidden" name="ticket" value={form.ticket} />
+							<!-- Lets password managers match the saved password to this account. -->
+							<input type="email" name="email" autocomplete="username" value={form.email} hidden readonly />
+							<div class="grid gap-2">
+								<Label for="password">Contraseña</Label>
+								<!-- svelte-ignore a11y_autofocus -->
+								<Input id="password" name="password" type="password" autocomplete="current-password" autofocus={index === 0} required />
+							</div>
+							<Button type="submit" size="lg" variant={index === 0 ? 'default' : 'secondary'} disabled={sending}>
+								{#if sending}<LoaderCircle class="animate-spin" />{/if}
+								Entrar con contraseña
+							</Button>
+						</form>
+					{/if}
+				{/each}
+				<form method="POST" action="?/send" use:enhance={submit} class="grid">
+					<input type="hidden" name="email" value={form.email} />
+					<input type="hidden" name="ticket" value={form.ticket} />
+					<Button type="submit" size="lg" variant="ghost" class="text-muted-foreground hover:bg-white/8" disabled={sending}>
+						<Mail />
+						Enviarme un código por correo
+					</Button>
+				</form>
+			</Card.Content>
 		{:else}
 			<Card.Header>
 				<h1 class="enter-mask text-4xl leading-none tracking-[-0.045em]"><span class="enter-rise">Entra para escuchar</span></h1>
-				<Card.Description>{intros[method]}</Card.Description>
+				<Card.Description>Escribe tu correo del instituto. Después eliges cómo entrar.</Card.Description>
 			</Card.Header>
-			<Card.Content>
-				<Tabs.Root bind:value={method} onValueChange={() => (passkeyError = '')} class="gap-6">
-					<Tabs.List class="w-full group-data-horizontal/tabs:h-11" aria-label="Forma de entrar">
-						<Tabs.Trigger value="code">Código</Tabs.Trigger>
-						<Tabs.Trigger value="password">Contraseña</Tabs.Trigger>
-						<Tabs.Trigger value="passkey">Passkey</Tabs.Trigger>
-					</Tabs.List>
-
-					<Tabs.Content value="code">
-						<form method="POST" action="?/send" use:enhance={submit} class="grid gap-5">
-							<div class="grid gap-2">
-								<Label for="email" class="text-sm">Correo del instituto</Label>
-								<Input
-									id="email"
-									name="email"
-									type="email"
-									autocomplete="email"
-									placeholder="nombre@g.educaand.es"
-									value={form?.email ?? ''}
-									required
-								/>
-							</div>
-							<Button type="submit" size="lg" disabled={sending}>
-								{#if sending}<LoaderCircle class="animate-spin" />{/if}
-								Enviar código
-							</Button>
-						</form>
-					</Tabs.Content>
-
-					<Tabs.Content value="password">
-						<form method="POST" action="?/password" use:enhance={submit} class="grid gap-5">
-							<div class="grid gap-2">
-								<Label for="password-email" class="text-sm">Correo del instituto</Label>
-								<Input
-									id="password-email"
-									name="email"
-									type="email"
-									autocomplete="username"
-									placeholder="nombre@g.educaand.es"
-									value={form?.email ?? ''}
-									required
-								/>
-							</div>
-							<div class="grid gap-2">
-								<Label for="password" class="text-sm">Contraseña</Label>
-								<Input id="password" name="password" type="password" autocomplete="current-password" required />
-							</div>
-							<Button type="submit" size="lg" disabled={sending}>
-								{#if sending}<LoaderCircle class="animate-spin" />{/if}
-								Entrar
-							</Button>
-							<p class="text-muted-foreground text-sm">
-								¿Aún no tienes contraseña u olvidaste la tuya? Entra con un código y créala en tu cuenta.
-							</p>
-						</form>
-					</Tabs.Content>
-
-					<Tabs.Content value="passkey" class="grid gap-5">
-						<Button size="lg" onclick={signInWithPasskey} disabled={sending}>
-							{#if sending}<LoaderCircle class="animate-spin" />{:else}<Fingerprint />{/if}
-							Entrar con passkey
-						</Button>
-						<p class="text-muted-foreground text-sm">
-							La primera vez, entra con un código y añade una passkey desde tu cuenta.
-						</p>
-					</Tabs.Content>
-				</Tabs.Root>
+			<Card.Content class="grid gap-5">
+				<form method="POST" action="?/continue" use:enhance={submit} class="grid gap-5">
+					<div class="grid gap-2">
+						<Label for="email" class="text-sm">Correo del instituto</Label>
+						<Input
+							id="email"
+							name="email"
+							type="email"
+							autocomplete="username"
+							placeholder="nombre@g.educaand.es"
+							value={form?.email ?? ''}
+							required
+						/>
+					</div>
+					{#if data.captchaSiteKey}
+						<!-- Each token works once, so a returned form gets a fresh widget. -->
+						{#key form}
+							<Captcha siteKey={data.captchaSiteKey} bind:solved />
+						{/key}
+					{/if}
+					<Button type="submit" size="lg" disabled={sending || (!!data.captchaSiteKey && !solved)}>
+						{#if sending}<LoaderCircle class="animate-spin" />{/if}
+						Continuar
+					</Button>
+				</form>
+				{#if data.method === 'passkey'}
+					<Button variant="ghost" size="lg" class="text-muted-foreground hover:bg-white/8" onclick={signInWithPasskey} disabled={sending}>
+						<Fingerprint />
+						Entrar directamente con passkey
+					</Button>
+				{/if}
 			</Card.Content>
 		{/if}
 	</Card.Root>

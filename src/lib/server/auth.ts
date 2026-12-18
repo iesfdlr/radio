@@ -28,6 +28,20 @@ export const auth = createAuth({
 });
 
 export const isAllowed = (email: string) => allowed(allow, email);
+
+/** The ways this address can log in besides an email code, which always works. */
+export async function loginMethods(email: string) {
+	const context = await auth.$context;
+	const found = await context.internalAdapter.findUserByEmail(email, { includeAccounts: true });
+	if (!found) return { password: false, passkey: false };
+	const passkeys = await context.adapter.count({ model: 'passkey', where: [{ field: 'userId', value: found.user.id }] });
+	return {
+		password: found.accounts.some((account) => account.providerId === 'credential' && !!account.password),
+		passkey: passkeys > 0
+	};
+}
+
+export type LoginMethods = Awaited<ReturnType<typeof loginMethods>>;
 export const sessionEmail = (headers: Headers) => readSession(auth, allow, headers);
 
 // Each new code replaces the previous one, so a quick second request would invalidate the code

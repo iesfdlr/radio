@@ -1,0 +1,55 @@
+# Cap (https://capjs.js.org), the self-hosted captcha in front of the login form. Runs on the radio
+# host next to the app, reachable only from localhost: the app proxies the widget's calls under
+# /cap/ and checks tokens itself. Based on Cap's docker-compose.duckdb.yml.
+#   cd cap && echo "ADMIN_KEY=$(openssl rand -hex 24)" > .env && docker compose up -d
+# Dashboard (site keys, stats): ssh -L 3100:127.0.0.1:3100 root@radio, then http://localhost:3100
+name: cap
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  cap:
+    image: tiago2/cap:4
+    container_name: cap
+    # Port 3000 is the app's.
+    ports:
+      - "127.0.0.1:3100:3000"
+    environment:
+      ADMIN_KEY: ${ADMIN_KEY:?Set ADMIN_KEY in .env, at least 12 characters}
+      VALKEY_URL: redis://valkey:6379
+    volumes:
+      - cap-data:/usr/src/app/data
+    depends_on:
+      valkey:
+        condition: service_healthy
+    stop_grace_period: 15s
+    logging: *logging
+    restart: unless-stopped
+
+  valkey:
+    image: valkey/valkey:9-alpine
+    container_name: cap-valkey
+    command: >
+      valkey-server
+      --appendonly yes
+      --appendfsync everysec
+      --save 60 1
+      --maxmemory-policy noeviction
+      --loglevel warning
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    logging: *logging
+    restart: unless-stopped
+
+volumes:
+  cap-data:
+  valkey-data:

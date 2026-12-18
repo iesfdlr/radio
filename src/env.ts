@@ -35,6 +35,18 @@ export const variables = defineEnvVars({
 		description: 'Sender of login emails, on a domain verified in Resend.',
 		schema: (value) => value || 'Radio FDLR <radio@srizan.dev>'
 	},
+	CAP_URL: {
+		description: 'Cap captcha server as seen from this server (cap/docker-compose.yml). The captcha is off without it.',
+		schema: (value) => value?.replace(/\/$/, '') || undefined
+	},
+	CAP_SITE_KEY: {
+		description: "Cap site key. Public: the login page's widget uses it.",
+		schema: (value) => value || undefined
+	},
+	CAP_SECRET: {
+		description: 'Secret of the Cap site key, used to verify captcha tokens.',
+		schema: (value) => value || undefined
+	},
 	AZURACAST_URL: {
 		description: 'AzuraCast base URL as seen from this server.',
 		schema: (value) => (value || 'http://127.0.0.1').replace(/\/$/, '')

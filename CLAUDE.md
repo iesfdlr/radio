@@ -35,9 +35,10 @@ There are two layers, and changes often have to touch both:
 
 2. **SvelteKit app** (`src/`, adapter-bun, Svelte 5 with runes forced on for project files):
    - `src/hooks.server.ts` runs Better Auth migrations on startup (`init`), sets `locals.email` from the session, redirects unauthenticated HTML requests to `/entrar`, and mounts Better Auth's endpoints under `/entrar/auth/`.
-   - `/entrar` — login page with three selectable methods (code, password, passkey; the last one used is remembered in the `radio_login_method` cookie). Form actions `send`, `verify`, `password`, `logout` call `auth.api.*` on the server. Passkeys need WebAuthn in the page, so they use the browser client in `src/lib/auth-client.ts` (import it dynamically from event handlers; it touches `location`).
+   - `/entrar` — login page, email first: `continue` checks the allow list and the Cap captcha, then offers only the methods that account has (passkey, password; an email code always works, and is sent straight away to accounts with nothing else). Passing the captcha gives a signed 15-minute ticket for that email (`src/lib/server/ticket.ts`) that the `send` and `password` actions require, so the captcha is solved once. Passkey sign-in needs WebAuthn in the page, so it uses the browser client in `src/lib/auth-client.ts` (import it dynamically from event handlers; it touches `location`). Form input is validated with zod schemas in `src/lib/server/forms.ts`.
    - `/cuenta` — set or replace the password (no current password needed: a session could get a code anyway) and add/remove passkeys. Accounts are still only created by the first code login (`disableSignUp`).
    - `src/routes/(app)/` holds every logged-in page. Its layout renders the shared header (`src/lib/components/site-header.svelte`: brand, section links, the profile button and its card), floating over the page, so pages start with `pt-18`. New sections go in the header's `links` list; a page can add its own header items with `headerItems(snippet)` from `#lib/header.svelte.ts`. The header's menu is portaled outside the page's dark wrapper, so it sets `scheme-dark` itself.
+   - `/cap/[siteKey]/[action]` — proxies the captcha widget's calls (challenge, redeem, …) to Cap, which only listens on localhost; `siteverify` and the dashboard stay private. The widget (`src/lib/components/captcha.svelte`) is bundled from `cap-widget`, and its solver WASM files come from `@cap.js/wasm` through Vite, so nothing loads from a CDN.
    - `/` — the player. `/nowplaying` returns JSON from AzuraCast's nowplaying API; `/stream` relays the Icecast mount so audio is only reachable with a session; `/art/[id]` proxies cover art.
 
 ### Shared auth code
@@ -59,5 +60,7 @@ Env vars for SvelteKit are declared and validated in `src/env.ts` (`defineEnvVar
 - Commits follow Conventional Commits (`feat(scope): ...`, `fix(ui): ...`, `build: ...`).
 
 ## Deploy
+
+Cap (the captcha) runs on the radio host from `cap/docker-compose.yml` (Cap + Valkey, bound to 127.0.0.1:3100), separately from the app's deploy; its `ADMIN_KEY` is in `cap/.env` there. The app's `CAP_URL`, `CAP_SITE_KEY` and `CAP_SECRET` are in the app's `.env`; without them the captcha is off (as in `bun run dev`). If Cap is down, email logins fail closed but passkeys still work.
 
 Pushes to `main` trigger `.github/workflows/deploy.yml`: builds the Docker image, pushes `ghcr.io/iesfdlr/radio` (`latest` + commit SHA), joins the tailnet, and runs `deploy.sh ci` on the radio host over Tailscale SSH. `deploy.sh` starts the new container alongside the old one, waits for `Listening` in its logs, SIGTERMs the old one (which drains), points the rathole tunnel at the app, and rolls the tunnel back to AzuraCast if the public site doesn't respond. `doas sh deploy.sh undo` points the tunnel back at AzuraCast manually.

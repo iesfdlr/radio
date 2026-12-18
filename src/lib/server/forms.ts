@@ -9,10 +9,18 @@ const email = z
 	.toLowerCase()
 	.pipe(z.email({ error: 'Escribe un correo válido.' }));
 
-export const sendCodeForm = z.object({ email });
+// The widget's hidden field. Checked against Cap in the action, not here.
+const captchaToken = z.string().optional();
+// Proof that this email passed the captcha (src/lib/server/ticket.ts).
+const ticket = z.string().min(1);
+
+export const continueForm = z.object({ email, 'cap-token': captchaToken });
+
+export const sendCodeForm = z.object({ email, ticket });
 
 export const verifyCodeForm = z.object({
 	email,
+	ticket: z.string().optional(),
 	// Pasted codes may come with spaces or dashes.
 	code: z
 		.string()
@@ -22,6 +30,7 @@ export const verifyCodeForm = z.object({
 
 export const passwordSignInForm = z.object({
 	email,
+	ticket,
 	password: z.string().min(1, { error: 'Escribe tu contraseña.' })
 });
 
