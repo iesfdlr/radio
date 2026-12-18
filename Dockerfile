@@ -1,17 +1,22 @@
-FROM node:24-alpine AS build
+FROM oven/bun:1.4-alpine AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 COPY . .
-RUN npm run build && npm prune --omit=dev
+RUN bun --bun run build
 
-FROM node:24-alpine
+FROM oven/bun:1.4-alpine AS deps
+WORKDIR /app
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --production --ignore-scripts
+
+FROM oven/bun:1.4-alpine
 WORKDIR /app
 COPY --from=build /app/package.json ./
-COPY --from=build /app/node_modules node_modules
+COPY --from=deps /app/node_modules node_modules
 COPY --from=build /app/build build
 COPY --from=build /app/server.js ./
 COPY --from=build /app/src/lib/server/session.js src/lib/server/
 ENV NODE_ENV=production
-USER node
-CMD ["node", "server.js"]
+USER bun
+CMD ["bun", "server.js"]

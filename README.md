@@ -2,7 +2,7 @@
 
 Private web player for Radio IES Fernando de los Ríos. Listeners log in with their school email (a 6-digit code is emailed to them) and then hear the AzuraCast station through this app.
 
-`server.js` is the only thing exposed at fdlr.srizan.dev. It serves the SvelteKit app (`/`, `/entrar`, `/stream`, `/nowplaying`, `/art/*`) and passes every other path to AzuraCast, but only for people logged in to the radio or to AzuraCast itself. AzuraCast admins log in at `/login` as before.
+Everything runs on [Bun](https://bun.com/) (1.4 or newer): installs, builds, the dev server and production. `server.js` is the only thing exposed at fdlr.srizan.dev. It serves the SvelteKit app (`/`, `/entrar`, `/stream`, `/nowplaying`, `/art/*`) and passes every other path to AzuraCast, but only for people logged in to the radio or to AzuraCast itself. AzuraCast admins log in at `/login` as before.
 
 ## Configuration
 
@@ -11,10 +11,12 @@ Copy `.env.example` to `.env` and fill it in. `ALLOWED_EMAIL_DOMAINS` and `ALLOW
 ## Development
 
 ```sh
-npm install
+bun install
 SESSION_SECRET=$(openssl rand -hex 32) ALLOWED_EMAIL_DOMAINS=g.educaand.es ALLOWED_EMAILS= \
-  AZURACAST_URL=http://radio npm run dev
+  AZURACAST_URL=http://radio bun run dev
 ```
+
+`bun run dev` only serves the SvelteKit app. To try the whole front door (with the AzuraCast proxy), run `bun run preview`, which builds and then starts `server.js` on port 3000.
 
 ## Deploy
 
