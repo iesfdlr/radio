@@ -1,0 +1,12 @@
+name: radio-fdlr
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    # Host networking lets the app reach AzuraCast and Icecast on 127.0.0.1.
+    network_mode: host
+    env_file: .env
+    environment:
+      HOST: 127.0.0.1
+      PORT: 3000
+      ORIGIN: https://fdlr.srizan.dev

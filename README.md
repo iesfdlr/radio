@@ -1,0 +1,24 @@
+# Radio FDLR
+
+Private web player for Radio IES Fernando de los Ríos. Listeners log in with their school email (a 6-digit code is emailed to them) and then hear the AzuraCast station through this app.
+
+`server.js` is the only thing exposed at fdlr.srizan.dev. It serves the SvelteKit app (`/`, `/entrar`, `/stream`, `/nowplaying`, `/art/*`) and passes every other path to AzuraCast, but only for people logged in to the radio or to AzuraCast itself. AzuraCast admins log in at `/login` as before.
+
+## Configuration
+
+Copy `.env.example` to `.env` and fill it in. `ALLOWED_EMAIL_DOMAINS` and `ALLOWED_EMAILS` decide who can log in; removing an entry also ends that person's sessions. Without `SMTP_URL`, codes only appear in the server log.
+
+## Development
+
+```sh
+npm install
+SESSION_SECRET=$(openssl rand -hex 32) ALLOWED_EMAIL_DOMAINS=g.educaand.es ALLOWED_EMAILS= \
+  AZURACAST_URL=http://radio npm run dev
+```
+
+## Deploy on the radio host
+
+```sh
+doas sh deploy.sh        # build, start, point the rathole tunnel at the app
+doas sh deploy.sh undo   # point the tunnel back at AzuraCast
+```
