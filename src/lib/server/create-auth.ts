@@ -60,11 +60,15 @@ export function createAuth({ secret, origin, databasePath, allow, resendApiKey, 
 						console.log(`[login] código para ${email}: ${otp}`);
 						return;
 					}
+					// Loaded here so server.js, which never sends mail, doesn't need React.
+					const { renderLoginCode } = await import('./emails/render.ts');
+					const { html, text } = await renderLoginCode({ otp, minutes: CODE_MINUTES });
 					const { error } = await resend.emails.send({
 						from: mailFrom,
 						to: email,
 						subject: `${otp} es tu código para Radio FDLR`,
-						text: `Tu código para escuchar Radio IES Fernando de los Ríos es ${otp}.\n\nCaduca en ${CODE_MINUTES} minutos. Si no lo has pedido tú, ignora este correo.`
+						html,
+						text
 					});
 					if (error) throw new Error(`Resend: ${error.message}`);
 				}

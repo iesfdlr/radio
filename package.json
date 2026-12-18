@@ -14,6 +14,7 @@
 		"start": "bun server.js",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"email": "email dev --dir src/lib/server/emails --port 3001",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
 	},
 	"devDependencies": {
@@ -24,6 +25,8 @@
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/bun": "^1.4.5",
+		"@types/react": "^19.3.4",
+		"@types/react-dom": "^19.3.0",
 		"bits-ui": "^2.24.1",
 		"cn": "^0.5.2",
 		"shadcn-svelte": "^1.8.2",
@@ -39,6 +42,9 @@
 		"@fontsource-variable/geist": "^5.3.1",
 		"@fontsource-variable/geist-mono": "^5.3.1",
 		"better-auth": "^1.7.31",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
+		"react-email": "^6.11.21",
 		"resend": "^6.49.0"
 	},
 	"engines": {
