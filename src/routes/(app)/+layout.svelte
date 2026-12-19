@@ -20,23 +20,28 @@
 		else if (player.status !== 'stopped') popped = true;
 	});
 
-	// The now-playing data is only needed on the full player or while something plays.
-	const polling = $derived(onHome || popped);
+	// The now-playing data is only needed on the full player or while something plays. The server
+	// pushes every change (a new song, the listener count) as it happens.
+	const following = $derived(onHome || popped);
 	$effect(() => {
-		if (!polling) return;
-		if (Date.now() - player.fetchedAt > 15_000) player.refresh();
-		const poll = setInterval(player.refresh, 15_000);
-		return () => clearInterval(poll);
-	});
-
-	// Refresh shortly after the current song should end, so the next title shows up quickly.
-	$effect(() => {
-		const current = player.current;
-		if (!polling || !current) return;
-		const left = current.duration - current.elapsed;
-		if (left <= 0) return; // AzuraCast is behind; the 15 s poll catches up.
-		const timer = setTimeout(player.refresh, Math.max(left * 1000 - (Date.now() - player.fetchedAt), 0) + 2000);
-		return () => clearTimeout(timer);
+		if (!following) return;
+		let source: EventSource;
+		let retry: ReturnType<typeof setTimeout> | undefined;
+		const open = () => {
+			source = new EventSource('/nowplaying/live');
+			source.onmessage = (event) => player.receive(JSON.parse(event.data));
+			// EventSource rejoins by itself after a dropped connection, but gives up on an error
+			// response. Then check why (refresh sends a logged-out user to /entrar) and try again.
+			source.onerror = () => {
+				if (source.readyState !== EventSource.CLOSED) return;
+				retry = setTimeout(() => player.refresh().then(open), 10_000);
+			};
+		};
+		open();
+		return () => {
+			clearTimeout(retry);
+			source.close();
+		};
 	});
 
 	// Remember the volume between visits. Restoring runs before saving (effects run in order), so

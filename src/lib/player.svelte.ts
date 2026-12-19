@@ -33,6 +33,11 @@ export class Player {
 		this.fetchedAt = Date.now();
 	}
 
+	receive = (nowPlaying: NowPlaying) => {
+		this.nowPlaying = nowPlaying;
+		this.fetchedAt = Date.now();
+	};
+
 	refresh = async () => {
 		const response = await fetch('/nowplaying').catch(() => null);
 		if (response?.status === 401) location.href = '/entrar';

@@ -72,8 +72,11 @@ const coverOf = async ({ song }: ApiTrack) =>
 export async function getNowPlaying(fetch: typeof globalThis.fetch): Promise<NowPlaying | null> {
 	const response = await fetch(`${AZURACAST_URL}/api/nowplaying/${station}`).catch(() => null);
 	if (!response?.ok) return null;
-	const data = await response.json();
+	return toNowPlaying(await response.json());
+}
 
+/** Turns AzuraCast's now-playing data (from the API or its live feed) into ours. */
+export async function toNowPlaying(data: any): Promise<NowPlaying> {
 	const history: ApiTrack[] = data.song_history.slice(0, 5);
 	const [current, ...previous] = await Promise.all([data.now_playing, ...history].map(coverOf));
 

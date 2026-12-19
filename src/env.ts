@@ -58,7 +58,7 @@ export const variables = defineEnvVars({
 	},
 	STATION: {
 		description: 'AzuraCast station shortcode.',
-		schema: (value) => value || 'radio_ies_fernando_de_los_ríos'
+		schema: (value) => value || 'radiofdlr'
 	},
 	STREAM_URL: {
 		description: 'Icecast mount to relay to logged-in listeners.',

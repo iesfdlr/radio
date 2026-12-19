@@ -23,7 +23,7 @@ const client = `${import.meta.dir}/build/client`;
 // Routes of this app; every other path belongs to AzuraCast.
 // Pages also answer at <page>/__data.json, which SvelteKit fetches after form actions and navigation.
 // Better Auth's endpoints live under /entrar/auth/.
-const APP_ROUTES = /^\/(?:entrar\/auth\/|(?:entrar\/?)?(?:__data\.json)?$|(?:cuenta|enlaces)\/?(?:__data\.json)?$|cap\/|nowplaying$|stream(?:\/[\w-]+\.mp3)?$|art\/|_app\/|favicon\.svg$|robots\.txt$)/;
+const APP_ROUTES = /^\/(?:entrar\/auth\/|(?:entrar\/?)?(?:__data\.json)?$|(?:cuenta|enlaces)\/?(?:__data\.json)?$|cap\/|nowplaying(?:\/live)?$|stream(?:\/[\w-]+\.mp3)?$|art\/|_app\/|favicon\.svg$|robots\.txt$)/;
 // Built files served as they are, without going through SvelteKit.
 const STATIC = /^\/(?:_app\/|robots\.txt$)/;
 // AzuraCast pages anyone may open, so admins can log in.
@@ -160,7 +160,8 @@ const server = Bun.serve({
 				const file = await serveStatic(url);
 				if (file) return file;
 			}
-			if (path.startsWith('/stream')) server.timeout(req, 0); // the audio relay stays open as long as someone listens
+			// The audio relay and the now-playing feed stay open as long as someone listens.
+			if (path.startsWith('/stream') || path === '/nowplaying/live') server.timeout(req, 0);
 			const request = origin ? new Request(origin + path + url.search, req) : req;
 			return kit.respond(request, {
 				platform: { server },
