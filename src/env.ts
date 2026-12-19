@@ -51,6 +51,11 @@ export const variables = defineEnvVars({
 		description: 'AzuraCast base URL as seen from this server.',
 		schema: (value) => (value || 'http://127.0.0.1').replace(/\/$/, '')
 	},
+	AZURACAST_API_KEY: {
+		description:
+			"AzuraCast API key that can read the station's media. Lets live DJs' songs show their cover from the library; without it they show AzuraCast's placeholder.",
+		schema: (value) => value || undefined
+	},
 	STATION: {
 		description: 'AzuraCast station shortcode.',
 		schema: (value) => value || 'radio_ies_fernando_de_los_ríos'
