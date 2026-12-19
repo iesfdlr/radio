@@ -11,155 +11,31 @@
 	import { Slider } from '#lib/components/ui/slider/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { headerItems } from '#lib/header.svelte.ts';
-	import { tintOf } from '#lib/tint.ts';
-	import type { NowPlaying } from '#lib/types.ts';
+	import { usePlayer } from '#lib/player.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
+	// The player lives in the (app) layout, so it keeps playing on other pages.
+	const player = usePlayer();
 	// svelte-ignore state_referenced_locally
-	let nowPlaying = $state<NowPlaying | null>(data.nowPlaying);
-	let fetchedAt = $state(Date.now());
-	let now = $state(Date.now());
-	let audio: HTMLAudioElement;
-	let status = $state<'stopped' | 'loading' | 'playing'>('stopped');
-	// The slider's position (0–1). Loudness is heard logarithmically, so the element gets its square:
-	// with a linear mapping, the top half of the slider would barely sound different.
-	let volume = $state(1);
-	let muted = $state(false);
-	let analyser = $state<AnalyserNode | null>(null);
-	let audioContext: AudioContext | null = null;
-	let tint = $state('hsl(212 70% 60%)');
+	player.seed(data.nowPlaying);
 
-	const current = $derived(nowPlaying?.current);
+	const nowPlaying = $derived(player.nowPlaying);
+	const current = $derived(player.current);
+	const status = $derived(player.status);
+	const tint = $derived(player.tint);
+	let now = $state(Date.now());
 	const elapsed = $derived(
-		current ? Math.min(current.duration, current.elapsed + (now - fetchedAt) / 1000) : 0
+		current ? Math.min(current.duration, current.elapsed + (now - player.fetchedAt) / 1000) : 0
 	);
 
 	headerItems(stationStatus);
 
-	async function refresh() {
-		const response = await fetch('/nowplaying').catch(() => null);
-		if (response?.status === 401) location.href = '/entrar';
-		if (!response?.ok) return;
-		nowPlaying = await response.json();
-		fetchedAt = Date.now();
-	}
-
 	$effect(() => {
-		const poll = setInterval(refresh, 15_000);
 		const tick = setInterval(() => (now = Date.now()), 1000);
-		return () => {
-			clearInterval(poll);
-			clearInterval(tick);
-		};
+		return () => clearInterval(tick);
 	});
-
-	// Refresh shortly after the current song should end, so the next title shows up quickly.
-	$effect(() => {
-		if (!current) return;
-		const left = current.duration - current.elapsed;
-		if (left <= 0) return; // AzuraCast is behind; the 15 s poll catches up.
-		const timer = setTimeout(refresh, Math.max(left * 1000 - (Date.now() - fetchedAt), 0) + 2000);
-		return () => clearTimeout(timer);
-	});
-
-	$effect(() => {
-		const art = current?.art;
-		if (!art) return;
-		let cancelled = false;
-		tintOf(art).then((colour) => !cancelled && colour && (tint = colour));
-		return () => (cancelled = true);
-	});
-
-	// Remember the volume between visits. Restoring runs before saving (effects run in order), so
-	// the default never overwrites the stored value. Storage can throw in private modes; ignore it.
-	$effect(() => {
-		try {
-			const saved = localStorage.getItem('volume');
-			if (saved !== null && Number.isFinite(Number(saved))) volume = Math.min(Math.max(Number(saved), 0), 1);
-		} catch {}
-	});
-
-	$effect(() => {
-		try {
-			localStorage.setItem('volume', String(volume));
-		} catch {}
-	});
-
-	$effect(() => {
-		audio.volume = volume ** 2;
-		audio.muted = muted;
-	});
-
-	// Muting shows the slider at zero; moving it again unmutes, like most players.
-	function setVolume(value: number) {
-		volume = value;
-		muted = false;
-	}
-
-	function toggleMute() {
-		muted = !muted;
-		if (!muted && volume === 0) volume = 0.5;
-	}
-
-	$effect(() => {
-		if (!current || !('mediaSession' in navigator)) return;
-		navigator.mediaSession.metadata = new MediaMetadata({
-			title: current.title,
-			artist: current.artist,
-			album: nowPlaying!.name,
-			artwork: [{ src: current.art }]
-		});
-	});
-
-	// Browsers only allow audio processing after a click, so the analyser is built on the first play.
-	function connectAnalyser() {
-		if (audioContext) return audioContext.resume();
-		audioContext = new AudioContext();
-		const node = audioContext.createAnalyser();
-		node.fftSize = 1024;
-		node.smoothingTimeConstant = 0.75;
-		audioContext.createMediaElementSource(audio).connect(node).connect(audioContext.destination);
-		analyser = node;
-	}
-
-	// If the connection drops (a deploy, a network blip), rejoin the stream instead of stopping.
-	let retries = 0;
-	let retryTimer: ReturnType<typeof setTimeout> | undefined;
-
-	function start() {
-		// A fresh URL joins the broadcast live instead of resuming a stale buffer.
-		audio.src = `/stream?t=${Date.now()}`;
-		return audio.play();
-	}
-
-	function stop() {
-		status = 'stopped';
-		clearTimeout(retryTimer);
-		audio.pause();
-		audio.removeAttribute('src');
-		audio.load();
-	}
-
-	function reconnect() {
-		if (status === 'stopped') return;
-		if (retries >= 5) return stop();
-		status = 'loading';
-		clearTimeout(retryTimer);
-		retryTimer = setTimeout(() => status !== 'stopped' && start().catch(() => {}), 500 * 2 ** retries++);
-	}
-
-	function toggle() {
-		if (status === 'stopped') {
-			connectAnalyser();
-			retries = 0;
-			status = 'loading';
-			start().catch(() => (status = 'stopped'));
-		} else {
-			stop();
-		}
-	}
 
 	const time = (seconds: number) =>
 		`${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -170,17 +46,6 @@
 			timeZone: 'Europe/Madrid'
 		});
 </script>
-
-<audio
-	bind:this={audio}
-	onplaying={() => {
-		status = 'playing';
-		retries = 0;
-	}}
-	onwaiting={() => status !== 'stopped' && (status = 'loading')}
-	onerror={reconnect}
-	onended={reconnect}
-></audio>
 
 <!-- Shown in the shared header, next to the profile button. -->
 {#snippet stationStatus()}
@@ -224,7 +89,7 @@
 					aria-labelledby="now"
 				>
 					<div class="enter-settle mx-auto w-full max-w-[min(100%,26rem)] lg:max-w-none">
-						<Visualizer {analyser} playing={status === 'playing'} art={current.art} {tint} />
+						<Visualizer analyser={player.analyser} playing={status === 'playing'} art={current.art} {tint} />
 					</div>
 
 					<div class="grid min-w-0 gap-8">
@@ -252,7 +117,7 @@
 
 						<div class="enter-follow flex flex-wrap items-center gap-x-6 gap-y-4" style="--i: 3">
 							<Button
-								onclick={toggle}
+								onclick={player.toggle}
 								size="lg"
 								class="h-14 w-full gap-3 bg-(--tint) sm:w-auto sm:min-w-44 px-7 text-lg text-black hover:bg-[color-mix(in_oklab,var(--tint)_84%,white)] [&_svg:not([class*='size-'])]:size-5"
 							>
@@ -272,15 +137,15 @@
 									variant="ghost"
 									size="icon-lg"
 									class="size-11 hover:bg-white/10"
-									onclick={toggleMute}
-									aria-label={muted ? 'Activar sonido' : 'Silenciar'}
+									onclick={player.toggleMute}
+									aria-label={player.muted ? 'Activar sonido' : 'Silenciar'}
 								>
-									{#if muted || volume === 0}<VolumeX />{:else if volume < 0.5}<Volume1 />{:else}<Volume2 />{/if}
+									{#if player.muted || player.volume === 0}<VolumeX />{:else if player.volume < 0.5}<Volume1 />{:else}<Volume2 />{/if}
 								</Button>
 								<!-- h-11 makes the whole row grabbable, not just the 6 px track. -->
 								<Slider
 									type="single"
-									bind:value={() => (muted ? 0 : volume), setVolume}
+									bind:value={() => (player.muted ? 0 : player.volume), player.setVolume}
 									max={1}
 									step={0.01}
 									class="h-11 cursor-pointer"
@@ -323,7 +188,7 @@
 						<Card.Description>Puede que el servidor se esté reiniciando. Prueba de nuevo en unos minutos.</Card.Description>
 					</Card.Header>
 					<Card.Footer>
-						<Button variant="secondary" size="lg" onclick={refresh}>Reintentar</Button>
+						<Button variant="secondary" size="lg" onclick={player.refresh}>Reintentar</Button>
 					</Card.Footer>
 				</Card.Root>
 			</main>

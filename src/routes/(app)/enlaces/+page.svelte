@@ -52,7 +52,7 @@
 <div class="grain pointer-events-none absolute inset-0 -z-10"></div>
 <div class="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 pt-18 sm:px-6">
 
-	<main class="grid gap-6 py-8">
+	<main class="grid gap-6 pt-8 pb-[calc(2rem+var(--player-gap,0px))]">
 		<div class="grid gap-2">
 			<h1 class="enter-mask text-4xl leading-none tracking-[-0.045em]"><span class="enter-rise">Enlaces de escucha</span></h1>
 			<p class="enter-follow text-muted-foreground text-pretty">
