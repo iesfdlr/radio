@@ -67,6 +67,14 @@ jobs:
           authkey: ${{ secrets.TS_AUTHKEY }}
           ping: ${{ vars.RADIO_HOST }}
 
+      # deploy.sh runs the host's docker-compose.yml, so it must match this commit's: an old copy
+      # without the data volume kept the database inside the container, and each deploy lost it.
+      - uses: actions/checkout@v7
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          sparse-checkout: docker-compose.yml
+          sparse-checkout-cone-mode: false
+
       - name: Deploy on the radio host
         if: steps.setup.outputs.ready == 'true'
         env:
@@ -75,6 +83,8 @@ jobs:
         run: |
           install -d -m 700 ~/.ssh
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "srizan@$HOST" \
+            'cat > /home/srizan/radio-fdlr/docker-compose.yml' < docker-compose.yml
           # The token lets the host pull this private image and expires when the job ends.
           printf '%s\n%s\n' "$TOKEN" "$GITHUB_SHA" |
             ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "srizan@$HOST" \
