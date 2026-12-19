@@ -20,7 +20,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const { pathname } = event.url;
 	const isPublic =
-		PUBLIC_PATHS.includes(pathname) || pathname.startsWith('/_app/') || pathname.startsWith('/cap/') || pathname.startsWith(`${AUTH_PATH}/`);
+		PUBLIC_PATHS.includes(pathname) || pathname.startsWith('/_app/') || pathname.startsWith('/cap/') ||
+		pathname.startsWith('/stream/') || // private stream links carry their own token
+		pathname.startsWith(`${AUTH_PATH}/`);
 	if (!event.locals.email && !isPublic) {
 		if (event.request.method === 'GET' && event.request.headers.get('accept')?.includes('text/html')) {
 			redirect(303, '/entrar');

@@ -1,4 +1,4 @@
-// Zod schemas for the form actions in /entrar and /cuenta. Messages are user-facing, in Spanish.
+// Zod schemas for the form actions in /entrar, /cuenta and /enlaces. Messages are user-facing, in Spanish.
 import { z } from 'zod';
 import { LOGIN_METHODS } from '#lib/login-method.ts';
 import { MIN_PASSWORD_LENGTH } from './create-auth.ts';
@@ -42,6 +42,16 @@ export const setPasswordForm = z
 	.refine((form) => form.password === form.confirm, { error: 'Las contraseñas no coinciden.', path: ['confirm'] });
 
 export const deletePasskeyForm = z.object({ id: z.string().min(1) });
+
+export const createLinkForm = z.object({
+	name: z
+		.string()
+		.trim()
+		.min(1, { error: 'Ponle un nombre, como «VLC del portátil».' })
+		.max(60, { error: 'Usa un nombre más corto.' })
+});
+
+export const deleteLinkForm = z.object({ id: z.string().min(1) });
 
 /** The login method in the remembered cookie, or the email code when it's missing or unknown. */
 export const loginMethod = z.enum(LOGIN_METHODS).catch('code');

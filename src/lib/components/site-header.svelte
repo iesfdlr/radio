@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
+	import Link from '@lucide/svelte/icons/link';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import Brand from '#lib/components/brand.svelte';
@@ -72,6 +73,17 @@
 								<span class="grid leading-snug">
 									Tu cuenta
 									<span class="text-muted-foreground text-xs">Contraseña y passkeys</span>
+								</span>
+							</a>
+						{/snippet}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item>
+						{#snippet child({ props })}
+							<a href="/enlaces" {...props}>
+								<Link />
+								<span class="grid leading-snug">
+									Enlaces de escucha
+									<span class="text-muted-foreground text-xs">Para VLC y otras apps</span>
 								</span>
 							</a>
 						{/snippet}

@@ -1,15 +1,6 @@
-import { error } from '@sveltejs/kit';
-import { STREAM_URL } from '$app/env/private';
+import { relayStream } from '#lib/server/listeners.ts';
 import type { RequestHandler } from './$types';
 
 // Relays the Icecast mount, so the audio is only reachable through a logged-in session.
-export const GET: RequestHandler = async ({ request }) => {
-	const upstream = await fetch(STREAM_URL, { signal: request.signal }).catch(() => null);
-	if (!upstream?.ok || !upstream.body) error(502, 'La emisión no está disponible');
-	return new Response(upstream.body, {
-		headers: {
-			'content-type': upstream.headers.get('content-type') ?? 'audio/mpeg',
-			'cache-control': 'no-store'
-		}
-	});
-};
+export const GET: RequestHandler = ({ request, locals, getClientAddress }) =>
+	relayStream(request, { email: locals.email!, link: null, ip: getClientAddress() });
